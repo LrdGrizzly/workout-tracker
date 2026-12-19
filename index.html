@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Workout">
-<meta name="theme-color" content="#FFF8EC" id="meta-theme-color">
+<meta name="theme-color" content="#F1EFE9" id="meta-theme-color">
 <!-- Theme applied before first paint — prevents flash -->
 <script>
 (function() {
@@ -114,7 +114,7 @@
         <button class="drive-connect-btn" id="drive-connect-btn" onclick="handleDriveConnect()">Connect</button>
         <button class="drive-connect-btn" id="drive-sync-btn" onclick="syncSessionsFromDrive(true)" style="display:none;margin-left:4px">⟳ Sync</button>
       </div>
-      <div id="drive-last-synced" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted);padding:0 16px 4px;text-align:right"></div>
+      <div id="drive-last-synced" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);padding:0 16px 4px;text-align:right"></div>
 
       <!-- Mesocycle settings -->
       <div class="section-label">Mesocycle</div>
@@ -182,7 +182,7 @@
           <span id="active-power-slot"></span>
           <button class="time-btn start-btn" id="start-btn" onclick="startSession()">▶ Start</button>
           <button class="time-btn end-btn hidden" id="end-btn" onclick="endSession()">■ End</button>
-          <button class="time-btn secondary" onclick="cancelSession()" style="font-size:9px;padding:4px 8px;">✕ Cancel</button>
+          <button class="time-btn secondary" onclick="cancelSession()" style="font-size:11px;padding:4px 8px;">✕ Cancel</button>
         </div>
 
         <!-- Exercise list -->
@@ -215,7 +215,7 @@
           </div>
 
           <textarea class="session-notes-input" id="session-notes-input"
-            placeholder="Add any extra notes..."></textarea>
+            placeholder="Extra notes"></textarea>
         </div>
 
         <!-- End session -->
@@ -232,7 +232,7 @@
       <!-- Exercise Progress: pick any lift, see its last 12 sessions -->
       <div class="progress-section" id="progress-section">
         <button class="progress-section-head" onclick="toggleProgressSection()" id="progress-head">
-          <span class="progress-section-title">📈 Exercise Progress</span>
+          <span class="progress-section-title"><svg class="u-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 20.500h17M5 16.500l4.500-5 3.500 3 6-7"/></svg> Exercise Progress</span>
           <span class="progress-section-sub" id="progress-sub">Last 12 sessions per exercise</span>
           <span class="session-chevron progress-chevron">›</span>
         </button>
@@ -259,8 +259,8 @@
 <div class="warmup-overlay hidden" id="warmup-overlay">
   <div class="warmup-overlay-backdrop"></div>
   <div class="warmup-overlay-card">
-    <div id="warmup-session-title" style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--amber);margin-bottom:6px"></div>
-    <span class="warmup-overlay-icon">🔥</span>
+    <div id="warmup-session-title" style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--amber);margin-bottom:6px"></div>
+    <span class="warmup-overlay-icon"><svg class="u-ico" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 4 6 5.500 6 11a6 6 0 0 1-12 0c0-2.500 1.500-4 2.500-5 .500 1.500 1 2 2 2.500C10 8 11 5 12 3z"/></svg></span>
     <div class="warmup-overlay-title">Warm Up</div>
     <div class="warmup-overlay-started" id="warmup-started-label">Session timer running</div>
     <div class="warmup-overlay-body">
@@ -271,7 +271,7 @@
         <li>Light band activation</li>
       </ul>
     </div>
-    <button class="warmup-overlay-dismiss" onclick="dismissWarmupOverlay()">Ready — Let's Go ✓</button>
+    <button class="warmup-overlay-dismiss" onclick="dismissWarmupOverlay()">Start lifting</button>
   </div>
 </div>
 
@@ -281,10 +281,10 @@
   <div class="settings-backdrop" onclick="closeSettings()"></div>
   <div class="settings-panel">
     <div class="settings-header">
-      <span style="font-size:18px">⚙</span>
+      <svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
       <div class="settings-title">Settings</div>
-      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim)" id="settings-profile-label">—</div>
-      <button class="theme-toggle-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Toggle light/dark mode">☀️</button>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim)" id="settings-profile-label">—</div>
+      <button class="theme-toggle-btn" onclick="toggleTheme()" id="theme-toggle-btn" title="Toggle light/dark mode"><svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
       <button class="settings-close" onclick="closeSettings()">✕</button>
     </div>
     <div class="settings-body">
@@ -292,7 +292,7 @@
       <!-- SECTION: PROFILE -->
       <div class="settings-section" id="settings-profile">
         <div class="settings-section-head" onclick="toggleSettingsSection('settings-profile')">
-          <span class="settings-section-icon">👤</span>
+          <span class="settings-section-icon"><svg class="u-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.500-6 8-6s6.500 2 8 6"/></svg></span>
           <span class="settings-section-title">Profile</span>
           <span class="settings-section-chev">›</span>
         </div>
@@ -329,19 +329,19 @@
           <div id="inventory-config"></div>
           <div class="section-label" style="margin:16px 0 10px">Band Resistance Config</div>
           <div id="band-config-list"></div>
-          <button class="settings-btn primary" style="margin-top:12px;width:100%" onclick="saveProfileSettings()">Save Profile Settings</button>
+          <button class="settings-btn primary" style="margin-top:12px;width:100%" onclick="saveProfileSettings()">Save profile</button>
         </div>
       </div>
 
       <!-- SECTION: PROGRAMME EDITOR -->
       <div class="settings-section" id="settings-programme">
         <div class="settings-section-head" onclick="toggleSettingsSection('settings-programme')">
-          <span class="settings-section-icon">📋</span>
+          <span class="settings-section-icon"><svg class="u-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
           <span class="settings-section-title">Programme Editor</span>
           <span class="settings-section-chev">›</span>
         </div>
         <div class="settings-section-body">
-          <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);padding:10px 0 12px;line-height:1.7">
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);padding:10px 0 12px;line-height:1.7">
             Edit exercises, rename movements, adjust loads and rep ranges. Exercise renames propagate to all history data automatically.
           </div>
           <div id="settings-sessions-list"></div>
@@ -351,7 +351,7 @@
       <!-- SECTION: DATA -->
       <div class="settings-section" id="settings-data">
         <div class="settings-section-head" onclick="toggleSettingsSection('settings-data')">
-          <span class="settings-section-icon">💾</span>
+          <span class="settings-section-icon"><svg class="u-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.700 3.600 3 8 3s8-1.300 8-3V6M4 12c0 1.700 3.600 3 8 3s8-1.300 8-3"/></svg></span>
           <span class="settings-section-title">Data</span>
           <span class="settings-section-chev">›</span>
         </div>
@@ -359,10 +359,10 @@
 
           <!-- Drive -->
           <div style="margin-bottom:14px;padding:10px 12px;background:var(--bg-surface3);border-radius:6px;border:1px solid var(--border)">
-            <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Google Drive</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Google Drive</div>
             <div class="settings-input-row">
               <div class="drive-dot" id="settings-drive-dot"></div>
-              <span style="font-family:'DM Mono',monospace;font-size:10px;flex:1" id="settings-drive-text">Not connected</span>
+              <span style="font-family:'DM Mono',monospace;font-size:11px;flex:1" id="settings-drive-text">Not connected</span>
               <button class="settings-btn primary" onclick="handleDriveConnect()" id="settings-drive-btn">Connect</button>
             </div>
             <div style="margin-top:8px" id="settings-sync-row">
@@ -370,35 +370,35 @@
                 onclick="syncSessionsFromDrive(true)" disabled>⟳ Sync Now</button>
               <button class="settings-btn primary" style="width:100%;margin-bottom:6px" id="settings-push-all-btn"
                 onclick="pushAllSessionsToDrive()" disabled>↑ Push All Local Sessions to Drive</button>
-              <div id="settings-last-synced" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted);margin-top:6px;text-align:center"></div>
+              <div id="settings-last-synced" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:6px;text-align:center"></div>
             </div>
             <div id="settings-client-id-row" style="margin-top:8px">
-              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted);margin-bottom:4px">OAuth Client ID</div>
+              <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-bottom:4px">OAuth Client ID</div>
               <div style="display:flex;gap:6px;align-items:center">
-                <span id="settings-client-id-display" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Not set</span>
-                <button class="settings-btn" style="font-size:10px;padding:3px 8px" onclick="promptDriveClientId()">Edit</button>
-                <button class="settings-btn" style="font-size:10px;padding:3px 8px" onclick="clearDriveClientId()">Clear</button>
+                <span id="settings-client-id-display" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Not set</span>
+                <button class="settings-btn" style="font-size:11px;padding:3px 8px" onclick="promptDriveClientId()">Edit</button>
+                <button class="settings-btn" style="font-size:11px;padding:3px 8px" onclick="clearDriveClientId()">Clear</button>
               </div>
             </div>
           </div>
 
           <!-- Export -->
           <div style="margin-bottom:14px">
-            <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Export</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Export</div>
             <button class="settings-btn" style="width:100%;margin-bottom:6px" onclick="exportCSV()">⬇ Export Session History as CSV</button>
             <button class="settings-btn primary" style="width:100%" onclick="exportJSON()">⬇ Export Full Backup as JSON</button>
-            <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-muted);margin-top:5px">JSON backup includes all data and can be fully restored. CSV is for spreadsheet use only.</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:5px">JSON backup includes all data and can be fully restored. CSV is for spreadsheet use only.</div>
           </div>
 
           <!-- Import -->
           <div style="margin-bottom:14px">
-            <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Import from CSV / Excel / JSON</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Import from CSV / Excel / JSON</div>
             <div class="import-drop-zone" id="import-drop-zone" onclick="document.getElementById('import-file-input').click()"
               ondragover="event.preventDefault();this.classList.add('drag-over')"
               ondragleave="this.classList.remove('drag-over')"
               ondrop="handleImportDrop(event)">
-              <div style="font-size:24px">📂</div>
-              <p>Click to select or drag a file here</p>
+              <div><svg class="u-ico" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg></div>
+              <p>Choose a file or drop it here</p>
               <p style="opacity:0.5;margin-top:4px">Supports CSV (Excel) or JSON backup</p>
             </div>
             <input type="file" id="import-file-input" accept=".csv,.xlsx,.json" style="display:none" onchange="handleImportFile(event)">
@@ -407,14 +407,14 @@
 
           <!-- Manual Session Entry -->
           <div style="margin-bottom:14px">
-            <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Manual Session Entry</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Manual Session Entry</div>
             <button class="settings-btn" style="width:100%" onclick="showManualEntryForm()">+ Add Historical Session</button>
             <div id="manual-entry-form" class="hidden" style="margin-top:10px"></div>
           </div>
 
           <!-- Danger zone -->
           <div style="padding:10px 12px;background:rgba(255,77,109,0.04);border-radius:6px;border:1px solid rgba(255,77,109,0.15)">
-            <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:rgba(255,77,109,0.5);margin-bottom:8px">Danger Zone</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:rgba(255,77,109,0.5);margin-bottom:8px">Danger Zone</div>
             <button class="settings-btn danger" style="width:100%" onclick="deleteAllData()">Delete All Session Data</button>
           </div>
 
@@ -456,7 +456,7 @@
    from it, so old caches are busted
    automatically on the next load.
 ═══════════════════════════════════════════ */
-const APP_VERSION = '5.2.0';
+const APP_VERSION = '5.3.0';
 
 /* ═══════════════════════════════════════════
    STORAGE MANAGER
@@ -2437,7 +2437,7 @@ function buildSessionCard(session) {
       : `background:${session.color}`;
     const dotClass = ''; // replaced by inline style
     const tags = ex.tags.filter(t => t !== 'compound' && t !== 'accessory' && t !== 'prehab' && t !== 'optional').map(t => {
-      if (t === 'unilateral') return `<span class="ex-tag uni">🔄 Unilateral</span>`;
+      if (t === 'unilateral') return `<span class="ex-tag uni">Unilateral</span>`;
       if (t === 'bw') return `<span class="ex-tag">BW</span>`;
       if (t === 'superset') return '';
       if (t === 'core') return `<span class="ex-tag opt">Core</span>`;
@@ -2469,13 +2469,13 @@ function buildSessionCard(session) {
           ${ex.powerMode ? (() => {
             const prx = getExercisePrescription(session.id, ex);
             return `<span class="power-rx">${prx.sets} × ${fmtRepBand(prx.reps)}</span>
-              <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-muted);margin-top:1px">today · all-out</div>`;
+              <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:1px">today · all-out</div>`;
           })() : `<span style="font-family:'DM Mono',monospace;font-size:13px;color:${ex.type==='optional'?'var(--text-muted)':'var(--text)'}">
             ${getCurrentMesoWeek() === 5 ? '2' : getMesoSetTarget(getCurrentMesoWeek())}
           </span>
-          <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-muted);margin-top:1px">${ex.sets} meso</div>`}
-          <div class="ex-sets-range" style="font-family:'DM Mono',monospace;font-size:9px;color:${session.color};opacity:0.7;margin-top:1px">${ex.reps} reps</div>
-          ${ex.rir ? `<div class="ex-rir-view" style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted);margin-top:1px">RIR ${ex.rir}</div>` : ''}
+          <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:1px">${ex.sets} meso</div>`}
+          <div class="ex-sets-range" style="font-family:'DM Mono',monospace;font-size:11px;color:${session.color};opacity:0.7;margin-top:1px">${ex.reps} reps</div>
+          ${ex.rir ? `<div class="ex-rir-view" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:1px">RIR ${ex.rir}</div>` : ''}
         </div>
         <div class="ex-cell-edit" style="display:none">
           ${buildExEditField(session.id, ex.num, 'sets', 'Sets', (raw.exercises[exIdx] || ex).sets)}
@@ -2508,7 +2508,7 @@ function buildSessionCard(session) {
       <div class="session-head-actions">
         <span class="session-meta">${session.exercises.filter(e=>e.type!=='optional').length} ex</span>
         ${powerToggle}
-        <button class="edit-mode-btn" id="${editBtnId}" onclick="toggleEditMode(event,'${session.id}')">✎ Edit plan</button>
+        <button class="edit-mode-btn" id="${editBtnId}" onclick="toggleEditMode(event,'${session.id}')">Edit plan</button>
       </div>
       <span class="session-chevron">›</span>
     </div>
@@ -2686,7 +2686,7 @@ function toggleEditMode(e, sessionId) {
     saveProgrammeToDrive().catch(e => console.warn('[Drive] Programme push failed:', e));
     btn.classList.remove('active');
     card.classList.remove('editing');
-    btn.textContent = '✎ Edit plan';
+    btn.textContent = 'Edit plan';
     // Re-render so derived values (progression, meso target) refresh
     const openIds = [...document.querySelectorAll('.session-card.open')].map(c => c.id);
     renderSessions();
@@ -2741,6 +2741,20 @@ function stepRestDraft(delta) {
    DOM-touching render functions.
    Future home: /js/render/tracker.js
 ═══════════════════════════════════════════ */
+function lastTrainedLabel(sessionId) {
+  const last = state.sessions.filter(s => s.sessionId === sessionId).map(s => s.date).sort().pop();
+  if (!last) return 'Not done yet';
+  const days = Math.round((new Date(localDateStr(new Date())) - new Date(last)) / 86400000);
+  return days <= 0 ? 'Done today' : days === 1 ? 'Done yesterday' : `Done ${days} days ago`;
+}
+
+setInterval(() => {
+  const el = document.getElementById('start-time-display');
+  if (!el || !state.startTime) return;
+  const text = Math.floor((Date.now() - state.startTime) / 60000) + ' min';
+  if (el.textContent !== text) el.textContent = text;
+}, 1000);
+
 function renderTracker() {
   // Always ensure tracker is in session-select state when re-rendered
   const activeView = document.getElementById('active-session-view');
@@ -2750,6 +2764,7 @@ function renderTracker() {
 
   const grid = document.getElementById('tracker-select-grid');
   const hostAttr = s => s.powerCapable ? ` data-power-host="${s.id}"` : '';
+  const nextId = getNextSession()?.session?.id;
   grid.innerHTML = state.programme.sessions.map(getTrainingSession).map(session => session.power ? `
     <div class="tracker-session-btn power-on" onclick="selectTrackerSession('${session.id}')"${hostAttr(session)}>
       <div class="tracker-session-name">${session.name} <span class="power-badge sm">Power Mode</span></div>
@@ -2757,11 +2772,14 @@ function renderTracker() {
       <div class="tracker-session-detail">${session.exercises.filter(e=>e.type!=='optional').length} lifts · 3–5 min rest</div>
       ${buildPowerToggle(session, 'compact')}
     </div>` : `
-    <div class="tracker-session-btn" onclick="selectTrackerSession('${session.id}')" style="border-left: 3px solid ${session.color}"${hostAttr(session)}>
-      <div class="tracker-session-name" style="color:${session.color}">${session.name}</div>
-      <div class="tracker-session-detail">${session.subtitle}</div>
-      <div class="tracker-session-detail">${session.exercises.filter(e=>e.type!=='optional').length} exercises · ${session.rest}s rest</div>
-      ${buildPowerToggle(session, 'compact')}
+    <div class="tracker-session-btn sess-card${session.id === nextId ? ' next' : ''}" onclick="selectTrackerSession('${session.id}')" style="--sess:${session.color}"${hostAttr(session)}>
+      <div class="sess-text">
+        ${session.id === nextId ? '<div class="sess-next">Up next</div>' : ''}
+        <div class="tracker-session-name" style="color:${session.color}">${session.name}</div>
+        <div class="tracker-session-detail">${session.subtitle}</div>
+        <div class="sess-meta">${lastTrainedLabel(session.id)} · ${session.exercises.filter(e=>e.type!=='optional').length} exercises</div>
+        ${buildPowerToggle(session, 'compact')}
+      </div>
     </div>
   `).join('');
 }
@@ -2971,7 +2989,7 @@ function buildTrackerExercises(session) {
       return `<div class="tracker-ex-card" style="border-style:dashed;opacity:0.5">
         <div class="tracker-ex-head">
           <span class="drag-handle" style="cursor:default">⋮⋮</span>
-          <div class="tracker-ex-name">${ex.name} <span style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">· optional</span></div>
+          <div class="tracker-ex-name">${ex.name} <span style="font-size:11px;color:var(--text-muted);font-family:'DM Mono',monospace">· optional</span></div>
           <div class="tracker-ex-target">
             <div>${ex.sets} sets</div>
             <div class="range">${ex.reps} reps</div>
@@ -2992,12 +3010,12 @@ function buildTrackerExercises(session) {
             ${ss ? `<span class="ss-badge">${ssLabel}</span>` : ''}${ex.name}
             <sup class="ex-info-btn" onclick="showExerciseInfo(event,'${safeExName(ex.name)}')">ℹ</sup>
           </div>
-          ${ex.tags.includes('unilateral') ? '<div style="font-family:\'DM Mono\',monospace;font-size:9px;color:rgba(61,171,255,0.5);margin-top:2px">🔄 Unilateral</div>' : ''}
+          ${ex.tags.includes('unilateral') ? '<div style="font-family:\'DM Mono\',monospace;font-size:11px;color:rgba(61,171,255,0.5);margin-top:2px">Unilateral</div>' : ''}
         </div>
         <div class="tracker-ex-target">
           <div id="set-count-${session.id}-${idx}" style="font-family:\'DM Mono\',monospace;font-size:11px">${rx.sets} sets</div>
-          <div class="range" style="font-family:'DM Mono',monospace;font-size:9px;color:${session.color};opacity:0.85;font-weight:600">${ex.reps}</div>
-          <div class="range" style="color:var(--text-muted);font-size:8px">${ex.load}</div>
+          <div class="range" style="font-family:'DM Mono',monospace;font-size:11px;color:${session.color};opacity:0.85;font-weight:600">${ex.reps}</div>
+          <div class="range" style="color:var(--text-muted);font-size:11px">${ex.load}</div>
         </div>
         <button class="ex-more-btn" onclick="openExerciseMenu(event,'${session.id}',${idx})" aria-label="Exercise options" title="Options">⋯</button>
       </div>
@@ -3884,7 +3902,7 @@ function saveSession(exerciseData, status) {
   // 1b. New rep PR toast
   if (newPRs.length) {
     const msg = newPRs.map(p => `${p.exercise}: ${p.load} kg × ${p.reps}`).join(' · ');
-    setTimeout(() => toast(`🏆 New rep PR — ${msg}`, 'success'), 600);
+    setTimeout(() => toast(`New rep PR — ${msg}`, 'success'), 600);
   }
 
   // 2. Deload review prompt (week 5, complete session, Alex only)
@@ -3935,7 +3953,7 @@ function renderHistory() {
 
   if (sessions.length === 0) {
     container.innerHTML = `<div class="empty-state">
-      <div class="empty-state-icon">📊</div>
+      <div class="empty-state-icon"><svg class="u-ico" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.500 20.500h17M5 16.500l4.500-5 3.500 3 6-7"/></svg></div>
       <div class="empty-state-title">No sessions yet</div>
       <div class="empty-state-sub">Completed sessions will appear here.<br>Track your first session in the Track tab.</div>
     </div>`;
@@ -4691,7 +4709,7 @@ function buildCalendarHeatmapHtml(weeks = 18) {
       dayLbls + cells +
     '</div>' +
     '<div class="cal-hm-foot"><span>' + trained + ' training days &middot; ' + weeks + ' weeks</span>' +
-      '<span class="cal-hm-legend">Fewer <i class="cal-hm-cell l1"></i><i class="cal-hm-cell l2"></i><i class="cal-hm-cell l3"></i><i class="cal-hm-cell l4"></i> More hard sets</span></div>';
+      '<span class="cal-hm-legend">Darker = more sets</span></div>';
 }
 
 // Hard sets per muscle for complete sessions dated in [cutoff, end)
@@ -4938,6 +4956,35 @@ function trendLineDataset(data, color, label) {
    DOM-touching render functions.
    Future home: /js/render/history.js, /js/render/charts.js
 ═══════════════════════════════════════════ */
+// One plain line: volume against last time, new bests, sets on target
+function historySummaryHtml(s, quality) {
+  const at = state.sessions.indexOf(s);
+  const earlier = state.sessions.slice(0, at < 0 ? state.sessions.length : at);
+  const sets = ex => ex.sets.map(x => [parseFloat(x.load), parseInt(x.reps)]).filter(x => x[0] >= 0 && x[1] > 0);
+  const volume = list => list.reduce((t, x) => t + x[0] * x[1], 0);
+  const last = [...earlier].reverse().find(p => p.sessionId === s.sessionId);
+  let now = 0, before = 0, bests = 0;
+  s.exercises.forEach(ex => {
+    const mine = sets(ex);
+    if (!mine.length) return;
+    const prev = last?.exercises.find(e => e.name === ex.name);
+    if (prev && sets(prev).length) { now += volume(mine); before += volume(sets(prev)); }
+    const history = earlier.flatMap(p => p.exercises.filter(e => e.name === ex.name).flatMap(sets));
+    if (!history.length) return;
+    const top = Math.max(...history.map(h => h[0]));
+    const reps = Math.max(...history.filter(h => h[0] === top).map(h => h[1]));
+    if (mine.some(m => m[0] > top || (m[0] === top && m[1] > reps))) bests++;
+  });
+  const parts = [];
+  if (before > 0) {
+    const pct = Math.round((now - before) / before * 100);
+    parts.push(pct === 0 ? 'Same volume as last time' : `<span class="${pct > 0 ? 'up' : 'down'}">${pct > 0 ? '+' : ''}${pct}% volume</span>`);
+  }
+  if (bests) parts.push(`<span class="up">${bests} new best${bests > 1 ? 's' : ''}</span>`);
+  if (quality !== null) parts.push(`${quality}% on target`);
+  return parts.length ? `<div class="hist-why" title="Volume is load times reps, against the last time you did this session. On target means reps and RIR in range.">${parts.join(' · ')}</div>` : '';
+}
+
 function buildHistoryCard(s) {
   const statusCls   = `status-${s.status}`;
   const statusLabel = s.status.charAt(0).toUpperCase() + s.status.slice(1);
@@ -4953,7 +5000,7 @@ function buildHistoryCard(s) {
     if (!completeSets.length) return '';
     // Compact: one line per exercise — name + all sets inline
     const setChips = completeSets.map((set, i) =>
-      `<span style="font-family:'DM Mono',monospace;font-size:9px;padding:1px 5px;background:var(--bg-surface3);border-radius:3px;border:1px solid var(--border);white-space:nowrap">${set.load || 'BW'} × ${set.reps || '—'}${set.rir != null && set.rir !== '' ? ' ' + rirChip(set.rir) : ''}</span>`
+      `<span style="font-family:'DM Mono',monospace;font-size:11px;padding:1px 5px;background:var(--bg-surface3);border-radius:3px;border:1px solid var(--border);white-space:nowrap">${set.load || 'BW'} × ${set.reps || '—'}${set.rir != null && set.rir !== '' ? ' ' + rirChip(set.rir) : ''}</span>`
     ).join(' ');
     return `<div style="display:flex;align-items:flex-start;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.03)">
       <div style="font-size:11px;font-weight:600;min-width:140px;flex-shrink:0;padding-top:2px;color:var(--text)">${ex.name}</div>
@@ -4974,7 +5021,7 @@ function buildHistoryCard(s) {
   const quality = calcSessionQuality(s);
   const qColor  = quality === null ? '' : quality >= 75 ? 'var(--green)' : quality >= 50 ? 'var(--amber)' : 'var(--red)';
   const qBadge  = quality !== null
-    ? `<span title="Session quality: RIR + rep-range adherence" style="font-family:'DM Mono',monospace;font-size:9px;color:${qColor};border:1px solid color-mix(in srgb, ${qColor} 30%, transparent);background:color-mix(in srgb, ${qColor} 8%, transparent);border-radius:4px;padding:1px 6px">${quality}</span>`
+    ? `<span title="Session quality: RIR + rep-range adherence" style="font-family:'DM Mono',monospace;font-size:11px;color:${qColor};border:1px solid color-mix(in srgb, ${qColor} 30%, transparent);background:color-mix(in srgb, ${qColor} 8%, transparent);border-radius:4px;padding:1px 6px">${quality}</span>`
     : '';
 
   return `<div class="history-card ${partialCls}" id="hcard-${s.id}">
@@ -4986,17 +5033,17 @@ function buildHistoryCard(s) {
         <div>${s.duration || '—'}</div>
         <div>${totalSets} sets</div>
       </div>
-      ${qBadge}
-      <span class="history-card-status ${statusCls}">${statusLabel}</span>
-      ${s._conflict ? `<span style="font-family:'DM Mono',monospace;font-size:9px;background:var(--amber)22;color:var(--amber);border:1px solid var(--amber)44;border-radius:4px;padding:1px 6px;margin-left:4px;cursor:pointer" onclick="reviewConflicts()">⚠ duplicate</span>` : ''}
+      ${s.status === 'complete' ? '' : `<span class="history-card-status ${statusCls}">${statusLabel}</span>`}
+      ${s._conflict ? `<span style="font-family:'DM Mono',monospace;font-size:11px;background:var(--amber)22;color:var(--amber);border:1px solid var(--amber)44;border-radius:4px;padding:1px 6px;margin-left:4px;cursor:pointer" onclick="reviewConflicts()">⚠ duplicate</span>` : ''}
       <span class="session-chevron" style="font-size:14px;color:var(--text-muted);transition:transform 0.18s">›</span>
+      ${historySummaryHtml(s, quality)}
     </div>
     <div class="history-card-body" id="hbody-${s.id}" style="display:none">
-      ${s.notes ? `<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text-dim);padding:8px 0;border-bottom:1px solid var(--border);margin-bottom:12px">📝 ${s.notes}</div>` : ''}
+      ${s.notes ? `<div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);padding:8px 0;border-bottom:1px solid var(--border);margin-bottom:12px">📝 ${s.notes}</div>` : ''}
       <div style="margin-bottom:10px">${exDetail || '<span style="color:var(--text-muted);font-size:11px">No exercise data logged.</span>'}</div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <button class="show-graph-btn" id="graph-btn-${s.id}" onclick="toggleGraph('${s.id}','${firstEx}','${chartColor}')">📈 Show Graph</button>
-        <button class="history-delete-btn" onclick="editSession('${s.id}')" style="margin-right:6px">✏ Edit</button>
+        <button class="show-graph-btn" id="graph-btn-${s.id}" onclick="toggleGraph('${s.id}','${firstEx}','${chartColor}')">Show graph</button>
+        <button class="history-delete-btn" onclick="editSession('${s.id}')" style="margin-right:6px">Edit</button>
         <button class="history-delete-btn" onclick="deleteSession('${s.id}')">Delete Session</button>
       </div>
       <div class="session-chart-wrap hidden" id="chart-wrap-${s.id}">
@@ -5036,7 +5083,7 @@ function toggleHistoryCard(id) {
     const wrap = document.getElementById(`chart-wrap-${id}`);
     if (wrap) wrap.classList.add('hidden');
     const btn = document.getElementById(`graph-btn-${id}`);
-    if (btn) { btn.classList.remove('active'); btn.textContent = '📈 Show Graph'; }
+    if (btn) { btn.classList.remove('active'); btn.textContent = 'Show graph'; }
   }
 }
 
@@ -5049,7 +5096,7 @@ function toggleGraph(sessionId, exName, accentColor) {
     // Hide graph
     wrap.classList.add('hidden');
     btn.classList.remove('active');
-    btn.textContent = '📈 Show Graph';
+    btn.textContent = 'Show graph';
     [canvas, document.getElementById(`chart-sub-${sessionId}`)].forEach(c => {
       if (c && Chart.getChart(c)) Chart.getChart(c).destroy();
     });
@@ -5059,7 +5106,7 @@ function toggleGraph(sessionId, exName, accentColor) {
   // Show graph
   wrap.classList.remove('hidden');
   btn.classList.add('active');
-  btn.textContent = '📉 Hide Graph';
+  btn.textContent = 'Hide graph';
 
   if (!_chartState[sessionId]) _chartState[sessionId] = {};
   _chartState[sessionId].activeEx = exName;
@@ -5114,7 +5161,7 @@ function renderExerciseChart(key, exName, accentColor, scope) {
     : getSessionTypeSessionsForExercise(scope.sessionId, exName);
   if (related.length < 2) {
     const wrap = document.getElementById(`chart-wrap-${key}`);
-    if (wrap) wrap.innerHTML = '<div style="font-family:DM Mono,monospace;font-size:10px;color:var(--text-muted);padding:16px;text-align:center">Not enough data yet — complete more sessions to see your progression.</div>';
+    if (wrap) wrap.innerHTML = '<div style="font-family:DM Mono,monospace;font-size:11px;color:var(--text-muted);padding:16px;text-align:center">Not enough data yet — complete more sessions to see your progression.</div>';
     return;
   }
 
@@ -5276,7 +5323,7 @@ function renderExerciseChart(key, exName, accentColor, scope) {
               const lines = [m.sets];
               if (m.rir !== null) lines.push(`Avg RIR ${m.rir}`);
               const flags = [];
-              if (m.pr) flags.push('🏆 Rep PR');
+              if (m.pr) flags.push('Rep PR');
               if (m.ceiling) flags.push('rep ceiling hit');
               if (m.deload) flags.push('deload week');
               if (flags.length) lines.push(flags.join(' · '));
@@ -5351,7 +5398,7 @@ function renderExerciseChart(key, exName, accentColor, scope) {
     let labelText = `${mode.toUpperCase()} · top: ${primaryLabel} (★ rep PR · filled dot = ceiling hit) · bars: ${barLabel}`;
     if (mode === 'kb') {
       const pr = getRepPR(exName);
-      if (pr) labelText += ` · 🏆 PR ${pr.load} kg × ${pr.reps}`;
+      if (pr) labelText += ` · PR ${pr.load} kg × ${pr.reps}`;
     }
     axisEl.textContent = labelText;
   }
@@ -5879,7 +5926,7 @@ function updateDriveStatusDot(dotState, errorMessage) {
     if (!errEl) {
       errEl = document.createElement('div');
       errEl.id = 'drive-error-message';
-      errEl.style.cssText = `font-family:'DM Mono',monospace;font-size:9px;color:var(--red);
+      errEl.style.cssText = `font-family:'DM Mono',monospace;font-size:11px;color:var(--red);
         margin-top:8px;padding:6px 8px;background:color-mix(in srgb, var(--red) 8%, transparent);
         border:1px solid color-mix(in srgb, var(--red) 25%, transparent);
         border-radius:5px;line-height:1.6;`;
@@ -6449,7 +6496,7 @@ function reviewConflicts() {
 
   Object.values(groups).forEach(group => {
     html += `<div style="border:1px solid var(--border-h);border-radius:8px;padding:10px;margin-bottom:10px">
-      <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--amber);margin-bottom:8px">
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--amber);margin-bottom:8px">
         ${group[0].date} — ${group[0].sessionName}
       </div>`;
     group.forEach(s => {
@@ -6457,19 +6504,19 @@ function reviewConflicts() {
       const time = s.startTime ? new Date(s.startTime).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '—';
       html += `<div style="display:flex;align-items:center;justify-content:space-between;
         padding:6px 8px;border-radius:6px;background:var(--bg-surface3);margin-bottom:6px">
-        <span style="font-family:'DM Mono',monospace;font-size:10px">
+        <span style="font-family:'DM Mono',monospace;font-size:11px">
           Started ${time} · ${sets} sets · ${s.status}
           ${s.notes ? `<br><span style="color:var(--text-dim)">${s.notes.substring(0,40)}${s.notes.length>40?'…':''}</span>` : ''}
         </span>
         <div style="display:flex;gap:6px">
           <button onclick="resolveConflict('${s.id}','keep')" style="
             background:var(--green);color:#000;border:none;border-radius:5px;
-            padding:3px 10px;font-family:'DM Mono',monospace;font-size:10px;
+            padding:3px 10px;font-family:'DM Mono',monospace;font-size:11px;
             font-weight:700;cursor:pointer">Keep</button>
           <button onclick="resolveConflict('${s.id}','delete')" style="
             background:var(--bg-surface2);color:var(--red);border:1px solid var(--red)33;
             border-radius:5px;padding:3px 10px;font-family:'DM Mono',monospace;
-            font-size:10px;cursor:pointer">Delete</button>
+            font-size:11px;cursor:pointer">Delete</button>
         </div>
       </div>`;
     });
@@ -6631,11 +6678,11 @@ function renderWeightLog() {
   const fullLog = state.weightLog || [];
   const log = fullLog.slice(-5).reverse();
   if (!log.length) {
-    el.innerHTML = "<div style='font-size:9px;color:var(--text-muted)'>No entries yet</div>";
+    el.innerHTML = "<div style='font-size:11px;color:var(--text-muted)'>No entries yet</div>";
     return;
   }
   el.innerHTML = log.map(function(e) {
-    return "<div style='display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:9px'>" +
+    return "<div style='display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:11px'>" +
       "<span style='color:var(--text-dim)'>" + formatDateIT(e.date) + "</span>" +
       "<span style='color:var(--text)'>" + e.kg + " kg</span>" +
       "</div>";
@@ -7319,7 +7366,7 @@ function buildPowerDashboardHtml() {
     if (series.length > 1 && series[0].v > 0) {
       const pct = Math.round((cur - series[0].v) / series[0].v * 100);
       const col = pct > 0 ? 'var(--green)' : pct < 0 ? 'var(--red)' : 'var(--text-muted)';
-      deltaHtml = '<span style="font-size:9px;color:' + col + '">' + (pct > 0 ? '↑' : pct < 0 ? '↓' : '·') + ' ' + Math.abs(pct) + '% vs first</span>';
+      deltaHtml = '<span style="font-size:11px;color:' + col + '">' + (pct > 0 ? '↑' : pct < 0 ? '↓' : '·') + ' ' + Math.abs(pct) + '% vs first</span>';
     }
     const rows = lifts.map(ex => {
       const rx = getExercisePrescription(raw.id, ex);
@@ -7338,7 +7385,7 @@ function buildPowerDashboardHtml() {
         (spark || '<div style="height:34px;font-size:9px;color:var(--text-muted);display:flex;align-items:center">Two power sessions draw the trend</div>') +
         '<div style="font-family:\'DM Mono\',monospace;font-size:12px;color:var(--text);margin:2px 0 8px">' +
           (cur !== null ? cur + ' kg moved <span style="font-size:9px;color:var(--text-muted)">(kg × reps, power lifts)</span>' : '—') + '</div>' +
-        '<div style="font-size:8px;color:var(--text-muted);font-family:\'DM Mono\',monospace;margin-bottom:4px">NEXT SESSION · STEP 3×3 → 5×5</div>' +
+        '<div style="font-size:11px;color:var(--text-muted);font-family:\'DM Mono\',monospace;margin-bottom:4px">NEXT SESSION · STEP 3×3 → 5×5</div>' +
         rows +
       '</div>';
   }).join('');
@@ -7374,15 +7421,15 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
     '<div style="display:grid;grid-template-columns:64px repeat(8,1fr);gap:2px;margin-top:10px" role="table" aria-label="Hard sets per muscle per week">' +
     '<div></div>' + weeklyCounts.map((_, i) => {
       const off = 7 - i;
-      return '<div style="font-family:\'DM Mono\',monospace;font-size:7px;color:var(--text-muted);text-align:center">' + (off === 0 ? 'now' : '-' + off + 'w') + '</div>';
+      return '<div style="font-family:\'DM Mono\',monospace;font-size:11px;color:var(--text-muted);text-align:center">' + (off === 0 ? 'now' : '-' + off + 'w') + '</div>';
     }).join('') +
     HEAT_MUSCLES.map(m =>
-      '<div style="font-size:9px;color:var(--text-dim);text-transform:capitalize;align-self:center">' + m + '</div>' +
+      '<div style="font-size:11px;color:var(--text-dim);text-transform:capitalize;align-self:center">' + m + '</div>' +
       weeklyCounts.map((wk, i) => {
         const n = wk[m] || 0;
         const c = heatCell(n);
         const off = 7 - i;
-        return '<div title="' + m + ' — ' + n + ' hard sets, ' + (off === 0 ? 'this week' : off + ' weeks ago') + '" style="height:18px;border-radius:3px;background:' + c.bg + ';display:flex;align-items:center;justify-content:center;font-family:\'DM Mono\',monospace;font-size:8px;color:' + c.ink + '">' + (n || '') + '</div>';
+        return '<div title="' + m + ' — ' + n + ' hard sets, ' + (off === 0 ? 'this week' : off + ' weeks ago') + '" style="height:18px;border-radius:3px;background:' + c.bg + ';display:flex;align-items:center;justify-content:center;font-family:\'DM Mono\',monospace;font-size:11px;color:' + c.ink + '">' + (n || '') + '</div>';
       }).join('')
     ).join('') +
     '</div>';
@@ -7391,8 +7438,8 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
   const calHtml = buildCalendarHeatmapHtml(18);
   const heatCompareHtml =
     '<div class="heat-compare">' +
-      '<div><div class="heat-compare-lbl">Muscle &times; week</div>' + heatHtml + '</div>' +
-      '<div><div class="heat-compare-lbl">Calendar &middot; temp</div>' + calHtml + '</div>' +
+      '<div><div class="heat-compare-lbl">Hard sets per muscle, by week</div>' + heatHtml + '</div>' +
+      '<div><div class="heat-compare-lbl">Days you trained</div>' + calHtml + '</div>' +
     '</div>';
 
   // ── 28-day vs previous 28-day comparison ──
@@ -7406,7 +7453,7 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
       const good  = invertGood ? diff <= 0 : diff >= 0;
       const col   = diff === 0 ? 'var(--text-muted)' : good ? 'var(--green)' : 'var(--red)';
       const arrow = diff === 0 ? '·' : diff > 0 ? '↑' : '↓';
-      deltaHtml = '<span style="color:' + col + ';font-size:9px">' + arrow + ' ' + fmt(Math.abs(diff)) + '</span>';
+      deltaHtml = '<span style="color:' + col + ';font-size:11px">' + arrow + ' ' + fmt(Math.abs(diff)) + '</span>';
     }
     return '<div class="dash-stat-box">' +
       '<div class="dash-stat-val">' + fmt(now) + '</div>' +
@@ -7460,7 +7507,7 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
           '<div class="dash-prog-type" style="color:' + col + '">' + p.type.replace(/_/g,' ') + '</div>' +
           '</div>';
       }).join('')
-    : '<div style="font-size:9px;color:var(--text-muted);margin-top:16px">No progressions pending</div>';
+    : '<div style="font-size:11px;color:var(--text-muted);margin-top:16px">No progressions pending</div>';
 
   // ── Regression / stagnation alerts ──
   const alerts = getExerciseAlerts();
@@ -7502,15 +7549,15 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
       e1rmComp.slice(0, 6).map(r => {
         const spark = buildSparklineSVG(getE1RMSeriesForExercise(r.exercise, 84), goldSpark);
-        let deltaHtml = '<span style="font-size:9px;color:var(--text-muted)">baseline</span>';
+        let deltaHtml = '<span style="font-size:11px;color:var(--text-muted)">baseline</span>';
         if (r.prev !== null && r.prev > 0) {
           const pct   = Math.round((r.cur - r.prev) / r.prev * 100);
           const col   = pct > 0 ? 'var(--green)' : pct < 0 ? 'var(--red)' : 'var(--text-muted)';
           const arrow = pct > 0 ? '↑' : pct < 0 ? '↓' : '·';
-          deltaHtml = '<span style="font-size:9px;color:' + col + '">' + arrow + ' ' + Math.abs(pct) + '%</span>';
+          deltaHtml = '<span style="font-size:11px;color:' + col + '">' + arrow + ' ' + Math.abs(pct) + '%</span>';
         }
         return '<div style="padding:7px 9px;border:1px solid var(--border);border-radius:8px">' +
-          '<div style="font-size:9px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + r.exercise + '">' + r.exercise + '</div>' +
+          '<div style="font-size:11px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + r.exercise + '">' + r.exercise + '</div>' +
           (spark || '<div style="height:34px"></div>') +
           '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:2px">' +
             '<span style="font-family:\'DM Mono\',monospace;font-size:12px;color:var(--text)">' + r.cur + ' kg</span>' + deltaHtml +
@@ -7532,11 +7579,11 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
         const col = n < lm.mev ? 'var(--amber)' : n <= lm.mrv ? 'var(--green)' : 'var(--red)';
         const pct = Math.min(n / lm.mrv * 100, 100);
         return '<div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">' +
-          '<div style="width:76px;font-size:9px;color:var(--text-dim)">' + muscleLabel(m) + '</div>' +
+          '<div style="width:76px;font-size:11px;color:var(--text-dim)">' + muscleLabel(m) + '</div>' +
           '<div style="flex:1;height:5px;border-radius:3px;background:rgba(128,128,128,0.14);overflow:hidden">' +
             '<div style="width:' + pct + '%;height:100%;border-radius:3px;background:' + col + '"></div>' +
           '</div>' +
-          '<div style="width:20px;font-size:9px;text-align:right;color:' + col + '">' + n + '</div>' +
+          '<div style="width:20px;font-size:11px;text-align:right;color:' + col + '">' + n + '</div>' +
           '</div>';
       }).join('')
     : '';
@@ -7544,7 +7591,7 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
   const bwNote = state.bodyweight ? 'BW ' + state.bodyweight + ' kg' : 'add bodyweight in settings';
   const volChangeHtml = volChange !== null
     ? '<span style="font-size:11px;color:' + volColor + '">' + volArrow + ' ' + Math.abs(volChange) + '% vs prev 7d</span>'
-    : '<span style="font-size:9px;color:var(--text-muted)">no prior data</span>';
+    : '<span style="font-size:11px;color:var(--text-muted)">no prior data</span>';
 
   return '<div class="dash-section volume-section dashboard-col-right" style="height:100%">' +
     '<div class="dash-section-label">Last 7 Days</div>' +
@@ -7605,8 +7652,8 @@ function renderDashboard() {
   const leftCol = `
     <!-- Greeting -->
     <div class="dash-section dashboard-col-left">
-      <div class="dash-greeting">${greeting}, ${profile.name}</div>
-      <div class="dash-greeting-sub">${dateStr} · Week ${week} of 5${isDeload ? ' · Deload' : isMaintenanceMode() ? ' · <span style="color:var(--amber)">Maintenance</span>' : ''}</div>
+      <div class="dash-greeting">${dateStr}</div>
+      <div class="dash-greeting-sub">Week ${week} of 5${isDeload ? ' · Deload' : isMaintenanceMode() ? ' · <span style="color:var(--amber)">Maintenance</span>' : ''}</div>
     </div>
 
     <!-- Mesocycle timeline -->
@@ -7627,7 +7674,7 @@ function renderDashboard() {
           </div>`;
         }).join('')}
       </div>
-      <div style="font-size:8px;color:var(--text-muted);font-family:'DM Mono',monospace;
+      <div style="font-size:11px;color:var(--text-muted);font-family:'DM Mono',monospace;
         letter-spacing:0.05em;margin-top:4px;text-align:right">
         ${state._selectedMesoWeek ? `Comparing W${state._selectedMesoWeek} with W${week} · tap again to close` : 'Tap a week to compare it with this week'}
       </div>
@@ -7698,7 +7745,7 @@ function renderDashboard() {
     const jeP28   = getRollingStats(28, 28);
     const sessDelta = jeP28.sessions > 0 ? je28.sessions - jeP28.sessions : null;
     const sessDeltaHtml = sessDelta === null ? ''
-      : `<span style="font-size:9px;color:${sessDelta >= 0 ? 'var(--green)' : 'var(--red)'}">${sessDelta >= 0 ? '↑' : '↓'} ${Math.abs(sessDelta)}</span>`;
+      : `<span style="font-size:11px;color:${sessDelta >= 0 ? 'var(--green)' : 'var(--red)'}">${sessDelta >= 0 ? '↑' : '↓'} ${Math.abs(sessDelta)}</span>`;
 
     const ladderExercises = state.programme.sessions.flatMap(s => s.exercises)
       .filter(ex => getJeLadder(ex.name));
@@ -8013,14 +8060,14 @@ function showDeloadReview() {
       Mesocycle complete. Recover well — new block starts next week.
     </p>
     ${statsHtml}
-    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:0.08em">How did this block feel?</div>
+    <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin:10px 0 4px;text-transform:uppercase;letter-spacing:0.08em">How did this block feel?</div>
     <div class="review-feel-row" id="review-feel-row">
       <div class="review-feel-pill" onclick="selectReviewFeel(this,'Great block')">Great block</div>
       <div class="review-feel-pill" onclick="selectReviewFeel(this,'Solid')">Solid</div>
       <div class="review-feel-pill" onclick="selectReviewFeel(this,'Tough')">Tough</div>
     </div>`;
 
-  showModal('Mesocycle Complete 🎯', html, [
+  showModal('Mesocycle complete', html, [
     { label: 'Done', cls: 'save', action: () => {
       const feel = document.querySelector('.review-feel-pill.selected')?.textContent;
       if (feel) {
@@ -8670,10 +8717,10 @@ function renderConsecutivePartialWarning(sessionId) {
     background:rgba(255,194,51,0.06);
     border:1px solid rgba(255,194,51,0.2);
     border-radius:var(--radius);
-    font-family:'DM Mono',monospace;font-size:10px;
+    font-family:'DM Mono',monospace;font-size:11px;
     color:rgba(255,194,51,0.8);line-height:1.65;
   `;
-  el.innerHTML = `<strong style="display:block;margin-bottom:4px;font-size:9px;text-transform:uppercase;letter-spacing:0.1em">⚠ Consecutive Partial Sessions</strong>
+  el.innerHTML = `<strong style="display:block;margin-bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:0.1em">Consecutive Partial Sessions</strong>
     Your last 2 <strong>${state.programme.sessions.find(s=>s.id===sessionId)?.name}</strong> sessions were marked Partial. 
     Check your notes before starting — consider whether load or volume needs adjusting.`;
   const toolbar = document.querySelector('.session-toolbar');
@@ -9848,10 +9895,10 @@ function renderProgressionSuggestions(session) {
       const col = typeColors[s.type] || 'var(--text-dim)';
       // Tempo is saved with the session automatically when the card prescribes it
       const tempoBtn = '';
-      return `<div style="margin-bottom:6px;padding:6px 8px;border-radius:5px;border:1px solid ${col}22;background:${col}0d">
-        <span style="font-family:'DM Mono',monospace;font-size:8px;text-transform:uppercase;letter-spacing:0.07em;color:${col};margin-right:6px">${s.type.replace(/_/g,' ')}</span>
-        <strong>${s.exercise}</strong> — ${s.message}${tempoBtn}
-      </div>`;
+      return `<details class="adj" style="--adj:${col}">
+        <summary><span class="adj-type">${s.type.replace(/_/g,' ')}</span> <strong>${s.exercise}</strong></summary>
+        <div class="adj-why">${s.message}${tempoBtn}</div>
+      </details>`;
     }).join('');
     card.classList.remove('hidden');
   } else {
@@ -10003,7 +10050,7 @@ function applyTheme(theme) {
 
   // Update toggle button icon
   const btn = document.getElementById('theme-toggle-btn');
-  if (btn) btn.textContent = theme === 'dark' ? '🌙' : '☀️';
+  if (btn) btn.innerHTML = theme === 'dark' ? '<svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg>' : '<svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
 
   // Redraw any visible charts so they pick up the new token colours.
   // Entries are arrays now (main chart + companion bars) — but they
@@ -10025,7 +10072,7 @@ function initTheme() {
   // Called on profile load — ensures button icon matches saved preference
   const saved = localStorage.getItem('wt_theme') || 'light';
   const btn   = document.getElementById('theme-toggle-btn');
-  if (btn) btn.textContent = saved === 'dark' ? '🌙' : '☀️';
+  if (btn) btn.innerHTML = saved === 'dark' ? '<svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.500A8 8 0 0 1 9.500 4a8 8 0 1 0 10.500 10.500z"/></svg>' : '<svg class="u-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
 }
 
 function switchTab(tab) {
@@ -10763,7 +10810,7 @@ function openSettings() {
   if (_driveLastError && state.driveConnected) {
     const errEl = document.createElement('div');
     errEl.id = 'drive-error-message';
-    errEl.style.cssText = `font-family:'DM Mono',monospace;font-size:9px;color:var(--red);
+    errEl.style.cssText = `font-family:'DM Mono',monospace;font-size:11px;color:var(--red);
       margin-top:8px;padding:6px 8px;background:color-mix(in srgb, var(--red) 8%, transparent);
       border:1px solid color-mix(in srgb, var(--red) 25%, transparent);
       border-radius:5px;line-height:1.6;`;
@@ -10862,7 +10909,7 @@ function renderBandConfig() {
       <span class="band-config-label">${b.name}</span>
       <input class="settings-input" style="width:80px" type="number" step="0.1" 
         id="band-${b.key}" value="${BAND_KG[b.key] || ''}" placeholder="kg">
-      <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-muted)">kg</span>
+      <span style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted)">kg</span>
     </div>
   `).join('');
 }
@@ -11580,7 +11627,7 @@ function buildExerciseEditForm(ex, sessionId, idx) {
     <div class="form-row" id="ef-ladder-row-${k}">
       <div class="form-field" style="flex:1">
         <label>Ladder rungs — one per line, easiest first: <code>Variant | cue</code></label>
-        <textarea id="ef-ladder-${k}" style="min-height:70px;font-family:var(--font-mono);font-size:10px" placeholder="${defaultLadder ? 'Using the built-in ladder — type here to replace it' : 'Incline push-up | Hands on sofa\nKnee push-up | Flat surface\nFull push-up | Toes on floor'}">${esc(hasLadder ? ladderToText(ex.ladder) : '')}</textarea>
+        <textarea id="ef-ladder-${k}" style="min-height:70px;font-family:var(--font-mono);font-size:11px" placeholder="${defaultLadder ? 'Using the built-in ladder — type here to replace it' : 'Incline push-up | Hands on sofa\nKnee push-up | Flat surface\nFull push-up | Toes on floor'}">${esc(hasLadder ? ladderToText(ex.ladder) : '')}</textarea>
         ${defaultLadder ? `<div class="builder-hint">Built-in: ${defaultLadder.map(r => r.variant).join(' → ')}</div>` : ''}
       </div>
     </div>
@@ -11999,12 +12046,12 @@ function renderImportPreview() {
   ).join('');
 
   wrap.innerHTML = `
-    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);margin:10px 0 6px">
+    <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);margin:10px 0 6px">
       ${ImportState.data.totalLines} rows detected. Map columns below:
     </div>
     <div style="margin-bottom:12px">${colMapRows}</div>
     <div class="import-preview">
-      <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-muted);margin-bottom:4px">Preview (first 5 rows)</div>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-bottom:4px">Preview (first 5 rows)</div>
       <table class="import-table">
         <thead><tr>${previewHeaders.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
         <tbody>${previewRows}</tbody>
@@ -12163,7 +12210,7 @@ function showManualEntryForm() {
 
   container.innerHTML = `
     <div class="ex-edit-form">
-      <div style="font-family:'DM Mono',monospace;font-size:9px;text-transform:uppercase;letter-spacing:0.09em;color:var(--pull);margin-bottom:10px">Add Historical Session</div>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--pull);margin-bottom:10px">Add Historical Session</div>
       <div class="form-row">
         <div class="form-field">
           <label>Date *</label>
@@ -12192,7 +12239,7 @@ function showManualEntryForm() {
           <input type="text" id="me-notes" placeholder="Optional session notes">
         </div>
       </div>
-      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);margin:8px 0 6px">Exercise Data (paste or type: Exercise Name, Load, Reps per set)</div>
+      <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-dim);margin:8px 0 6px">Exercise Data (paste or type: Exercise Name, Load, Reps per set)</div>
       <div id="me-exercises"></div>
       <button class="settings-btn" style="width:100%;margin-bottom:8px" onclick="addManualExRow()">+ Add Exercise Row</button>
       <div class="form-actions">
@@ -12220,11 +12267,11 @@ function addManualExRow() {
   const div = document.createElement('div');
   div.style.cssText = 'display:flex;gap:6px;margin-bottom:5px;align-items:center';
   div.innerHTML = `
-    <select style="flex:2;font-family:'DM Mono',monospace;font-size:10px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
+    <select style="flex:2;font-family:'DM Mono',monospace;font-size:11px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
       id="me-ex-${idx}">${exOptions}<option value="">Other...</option></select>
-    <input style="flex:1;font-family:'DM Mono',monospace;font-size:10px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
+    <input style="flex:1;font-family:'DM Mono',monospace;font-size:11px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
       id="me-load-${idx}" placeholder="Load (kg/band)">
-    <input style="width:80px;font-family:'DM Mono',monospace;font-size:10px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
+    <input style="width:80px;font-family:'DM Mono',monospace;font-size:11px;background:var(--bg-surface3);border:1px solid var(--border);color:var(--text);border-radius:4px;padding:4px 6px"
       id="me-reps-${idx}" placeholder="Reps (e.g 8,8,7)">
     <button onclick="this.parentElement.remove()" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:14px">✕</button>
   `;
