@@ -225,6 +225,11 @@ EXERCISE: Banded Hamstring Curl — colour #A03050 — file: banded-hamstring-cu
 Legend mannequin: rear view, hamstrings. Primary: Biceps femoris (hamstrings). Secondary: (none).
 Movement view: side, lying face down, a band around one ankle anchored behind. Start: leg straight, band tensioned. End: heel curled toward the glute, knee bent, hamstring contracted. Curling arrow.
 ```
+```text
+EXERCISE: Banded Bayesian Curl — colour #A03050 — file: banded-bayesian-curl.png
+Legend mannequin: front view, upper arms. Primary: Biceps brachii (biceps). Secondary: Brachioradialis (forearms).
+Movement view: side, standing facing away from a low band anchor, band in one hand. Start: arm straight and drawn back so the elbow sits behind the torso, biceps stretched. End: hand curled toward the shoulder, elbow still behind the torso. Upward-curling arrow.
+```
 
 ### KB FLOW — colour `#9A5020`
 
@@ -350,6 +355,16 @@ Movement view: side, one KB in a single hand. Start: hips hinged, KB between the
 EXERCISE: Single-Leg Calf Raise — Explosive Tempo — colour #7A3A6E — file: single-leg-calf-raise-explosive-tempo.png
 Legend mannequin: rear lower-leg, calves. Primary: Gastrocnemius (calves). Secondary: (none).
 Movement view: side, on the ball of one foot on a small step. Start: heel dropped below the step, calf stretched. End: driven up onto full tiptoe, ankle fully extended. Upward arrow.
+```
+```text
+EXERCISE: Standing Hip Drive to Knee Raise (Banded) — colour #7A3A6E — file: standing-hip-drive-to-knee-raise-banded.png
+Legend mannequin: front, hip flexors. Primary: Iliopsoas (hip flexors). Secondary: (none).
+Movement view: side, standing on one leg, light band on the working leg. Start: working foot down, band tensioned. End: knee driven explosively up to 90°, brief hold at the top. Upward knee arrow.
+```
+```text
+EXERCISE: Lateral Step and Drive — colour #7A3A6E — file: lateral-step-and-drive.png
+Legend mannequin: front lower-body view. Primary: Gluteus maximus (glutes), Iliopsoas (hip flexors). Secondary: Quadriceps femoris (quads).
+Movement view: front, bodyweight. Start: wide lateral step, weight pushing off one leg. End: standing on the stepping leg, trailing knee driven up to 90°, no hop. Sideways-and-up arrow.
 ```
 
 ### JE — SESSION A — colour `#2A5F8F`

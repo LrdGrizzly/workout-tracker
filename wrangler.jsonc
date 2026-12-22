@@ -1,0 +1,7 @@
+{
+  // Static app, no server code. Deploy with: npx wrangler deploy
+  // .assetsignore lists the only files that get published.
+  "name": "workout-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./" }
+}

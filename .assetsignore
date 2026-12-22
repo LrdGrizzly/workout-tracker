@@ -1,0 +1,9 @@
+# Publish only the app itself; everything else in this folder stays private.
+/*
+!/index.html
+!/styles.css
+!/bodymap-paths.js
+!/sw.js
+!/exercises
+/exercises/*
+!/exercises/*.png
