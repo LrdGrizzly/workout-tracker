@@ -20,9 +20,13 @@ const PASSTHROUGH = [
   'accounts.google.com',
   'fonts.googleapis.com',
   'fonts.gstatic.com',
-  'cdn.jsdelivr.net',
   'gstatic.com',
 ];
+
+// App shell, saved on install so the app opens fully styled offline
+const SHELL = ['./', './styles.css', './bodymap-paths.js'];
+// Version-pinned in index.html, so the saved copy never goes stale
+const CHART_LIB = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
 
 function isPassthrough(url) {
   return PASSTHROUGH.some(domain => url.includes(domain));
@@ -32,7 +36,10 @@ function isPassthrough(url) {
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(['./']))
+      .then(cache => Promise.all([
+        cache.addAll(SHELL),
+        cache.add(CHART_LIB).catch(err => console.warn('[SW] Chart library not cached:', err)),
+      ]))
       .catch(err => console.warn('[SW] Pre-cache failed:', err))
   );
   // Activate immediately — don't wait for existing tabs to close
@@ -66,6 +73,11 @@ self.addEventListener('fetch', e => {
 
   // Never intercept non-GET requests or passthrough domains
   if (e.request.method !== 'GET' || isPassthrough(url)) return;
+
+  if (url === CHART_LIB) {
+    e.respondWith(caches.match(url).then(cached => cached || fetch(e.request)));
+    return;
+  }
 
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })

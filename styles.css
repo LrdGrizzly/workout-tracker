@@ -1347,6 +1347,18 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
 }
 .pill-group.rep-pills .input-pill,
 .pill-group.rir-pills .input-pill { text-align: center; }
+.pill-group.rir-pills { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+/* Set entry is tapped mid-workout: thumb-sized targets */
+.set-row .input-pill,
+.set-row .band-pill,
+.set-row .pill-custom-btn,
+.set-row .pill-custom-input { min-height: 44px; font-size: 14px; }
+.set-row .pill-group,
+.set-row .band-pills { gap: 6px; }
+.set-row .band-pill { padding: 0 9px; font-size: 12px; min-width: 44px; }
+.set-row .rir-pills .input-pill,
+.set-row .rep-pills .input-pill { padding: 0; }
 
 .input-pill {
   font-family: var(--font-mono);
@@ -1491,8 +1503,8 @@ html[data-theme="dark"] {
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
   column-gap: 10px;
-  row-gap: 6px;
-  padding-left: 22px;
+  row-gap: 8px;
+  padding-left: 0;
   margin-top: 4px;
   width: 100%;
   box-sizing: border-box;
@@ -1518,7 +1530,7 @@ html[data-theme="dark"] {
 .tracker-ex-body {
   overflow: hidden;
   transition: max-height 0.3s cubic-bezier(0.4,0,0.2,1), opacity 0.25s ease;
-  max-height: 1200px;
+  max-height: 6000px;   /* only bounds the collapse animation; must exceed the tallest card */
   opacity: 1;
 }
 
@@ -5098,3 +5110,16 @@ span.set-collapse-btn:hover { background: transparent; }
 .hist-why { flex: 0 0 100%; font-size: 12px; color: var(--text-dim); }
 .hist-why .up { color: var(--green); font-weight: 600; }
 .hist-why .down { color: var(--red); font-weight: 600; }
+
+/* Unsaved session waiting on the Track tab */
+.resume-card {
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.resume-card-title { font-weight: 700; color: var(--text); }
+.resume-card-sub { font-size: 12px; color: var(--text-dim); margin: 4px 0 12px; }
+.resume-card-actions { display: flex; gap: 8px; }
+.resume-card-actions .end-btn { flex: 1; min-height: 44px; }

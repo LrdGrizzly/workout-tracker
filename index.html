@@ -157,6 +157,7 @@
     <!-- ══════════ TAB 2: TRACKER ══════════ -->
     <div class="tab-panel" id="panel-tracker">
       <div id="session-select-view">
+        <div id="resume-draft-slot"></div>
         <div class="section-label">Select Session</div>
         <div class="tracker-select-grid" id="tracker-select-grid"></div>
       </div>
@@ -182,7 +183,7 @@
           <span id="active-power-slot"></span>
           <button class="time-btn start-btn" id="start-btn" onclick="startSession()">▶ Start</button>
           <button class="time-btn end-btn hidden" id="end-btn" onclick="endSession()">■ End</button>
-          <button class="time-btn secondary" onclick="cancelSession()" style="font-size:11px;padding:4px 8px;">✕ Cancel</button>
+          <button class="time-btn secondary" onclick="requestCancelSession()" style="font-size:11px;padding:4px 8px;">✕ Cancel</button>
         </div>
 
         <!-- Exercise list -->
@@ -220,7 +221,7 @@
 
         <!-- End session -->
         <div class="end-session-wrap">
-          <button class="end-btn secondary" onclick="cancelSession()">Cancel Session</button>
+          <button class="end-btn secondary" onclick="requestCancelSession()">Cancel Session</button>
           <button class="end-btn primary" onclick="endSession()">■ End & Save Session</button>
         </div>
       </div>
@@ -387,7 +388,7 @@
             <div style="font-family:'DM Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.09em;color:var(--text-dim);margin-bottom:8px">Export</div>
             <button class="settings-btn" style="width:100%;margin-bottom:6px" onclick="exportCSV()">⬇ Export Session History as CSV</button>
             <button class="settings-btn primary" style="width:100%" onclick="exportJSON()">⬇ Export Full Backup as JSON</button>
-            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:5px">JSON backup includes all data and can be fully restored. CSV is for spreadsheet use only.</div>
+            <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--text-muted);margin-top:5px">JSON backup includes sessions, programme, weight log and settings, and can be fully restored. CSV is for spreadsheet use only.</div>
           </div>
 
           <!-- Import -->
@@ -456,7 +457,7 @@
    from it, so old caches are busted
    automatically on the next load.
 ═══════════════════════════════════════════ */
-const APP_VERSION = '5.3.0';
+const APP_VERSION = '5.4.0';
 
 /* ═══════════════════════════════════════════
    STORAGE MANAGER
@@ -913,6 +914,8 @@ const Validator = (() => {
       ...(session._imported ? { _imported: true } : {}),
       ...(session._manual   ? { _manual:   true } : {}),
       ...(session._conflict ? { _conflict: true } : {}),
+      // Last edit (epoch ms): decides which device's copy wins on sync
+      ...(Number(session.modifiedAt) > 0 ? { modifiedAt: Number(session.modifiedAt) } : {}),
       ...(session.power     ? { power:     true } : {}),
       // Dummy sessions: keep the flag, and re-derive it for records saved before it was preserved
       ...(session._dummy || session.id.startsWith('dummy_') ? { _dummy: true } : {}),
@@ -1054,6 +1057,9 @@ const Validator = (() => {
       });
     }
     clean.weightLog.sort((a, b) => a.date.localeCompare(b.date));
+
+    // deletedSessions: session id → epoch ms it was deleted
+    clean.deletedSessions = mergeDeletedSessions(data.deletedSessions, {});
 
     // configVersion: epoch ms — decides which device wins on settings
     const cv = Number(data.configVersion);
@@ -1725,6 +1731,9 @@ const INITIAL_STATE = {
   bodyweight:           null,   // kg (float), most recent entry
   weightLog:            [],     // [{ date: 'YYYY-MM-DD', kg: float }]
 
+  // Deleted session ids → when, so another device can't upload them again
+  deletedSessions:      {},
+
   // Sessions — in-memory cache backed by IndexedDB
   sessions:             [],
 
@@ -1808,13 +1817,12 @@ async function selectProfile(profile) {
   tryRestoreToken();
   // Render dashboard if already on dashboard tab
   if (document.getElementById('panel-dashboard')?.classList.contains('active')) renderDashboard();
-  // Check for new deployed version in background
-  setTimeout(checkForAppUpdate, 3000);
   renderProgramme();
   renderTracker();
   renderHistory();
   renderGuide();
   updateMesoDisplay();
+  offerDraftResume();
 }
 
 function showProfileScreen() {
@@ -1830,6 +1838,7 @@ function showProfileScreen() {
       { label: 'Cancel', cls: 'cancel', action: closeModal },
       { label: 'Switch', cls: 'confirm', action: () => {
         closeModal();
+        if (hasActiveSession) clearDraft();
         // Always reset tracker state fully before switching
         resetTrackerState();
         document.getElementById('profile-screen').style.display = 'flex';
@@ -1845,6 +1854,8 @@ function resetTrackerState() {
   state.activeSession   = null;
   state.startTime       = null;
   state.endTime         = null;
+  state._draftEnd       = null;
+  releaseWakeLock();
 
   // Force tracker DOM to correct state using both class and inline style
   // to override any inline styles set during session
@@ -1911,6 +1922,7 @@ async function loadLocalState() {
   state.inventory        = data.inventory || null;
   state.jeLadderKeyMap   = data.jeLadderKeyMap   || {};
   state.weightLog        = weightLog;
+  state.deletedSessions  = data.deletedSessions  || {};
   state.bodyweight       = bodyweight;
 
   // Restore rest periods into programme sessions
@@ -2217,9 +2229,14 @@ function applyExOverrides() {
 function saveSettings(bumpVersion = true) {
   if (bumpVersion) state.configVersion = Date.now();
   // Saves only settings-layer data to localStorage — never sessions
+  StorageManager.saveSettings(state.profile, settingsSnapshot());
+}
+
+// Everything except the sessions: programme, weight log, equipment, meso
+function settingsSnapshot() {
   const restPeriods = {};
   state.programme.sessions.forEach(s => { restPeriods[s.id] = s.rest; });
-  StorageManager.saveSettings(state.profile, {
+  return {
     mesoStartDate:    state.mesoStartDate,
     mesoWeekOverride: state.mesoWeekOverride,
     trainingGoal:     state.trainingGoal || 'build',
@@ -2232,7 +2249,8 @@ function saveSettings(bumpVersion = true) {
     weightLog:        state.weightLog        || [],
     bodyweight:       state.bodyweight       || null,
     configVersion:    state.configVersion    || 0,
-  });
+    deletedSessions:  state.deletedSessions  || {},
+  };
 }
 
 // Legacy alias — all non-session callers still work without changes.
@@ -2782,6 +2800,7 @@ function renderTracker() {
       </div>
     </div>
   `).join('');
+  renderResumeCard();
 }
 
 // Pink power banner at the top of an active power session
@@ -2839,6 +2858,7 @@ function selectTrackerSession(sessionId) {  const session = getSessionById(sessi
   Object.keys(_swapState).forEach(k => delete _swapState[k]);
   clearNotesPills();
   state.endTime = null;
+  state._draftEnd = null;
 
   document.getElementById('session-select-view').style.display = 'none';
   const activeView = document.getElementById('active-session-view');
@@ -3647,6 +3667,8 @@ function startSession() {
   display.textContent = `Started: ${formatTime(state.startTime)}`;
   display.classList.remove('hidden');
   renderActivePowerSlot();   // power mode locks for the session
+  requestWakeLock();
+  saveDraft();
 
   // Show warmup overlay (non-blocking — session is already running)
   const overlay = document.getElementById('warmup-overlay');
@@ -3814,7 +3836,8 @@ function dismissWarmupOverlay() {
 }
 
 function endSession() {
-  state.endTime = new Date();
+  // A draft picked up hours later ends when it was last touched, not now
+  state.endTime = state._draftEnd || new Date();
 
   // Collect set data
   const session = getSessionById(state.activeSessionId);
@@ -3880,7 +3903,7 @@ function saveSession(exerciseData, status) {
     sessionId: state.activeSessionId,
     sessionName: trained?.power ? `${trained.name} ⚡ Power` : trained?.name,
     ...(trained?.power ? { power: true } : {}),
-    date: localDateStr(new Date()),
+    date: localDateStr(state._draftEnd ? (state.startTime || state._draftEnd) : new Date()),
     startTime: state.startTime?.toISOString(),
     endTime: state.endTime?.toISOString(),
     duration: state.startTime && state.endTime ? getDuration(state.startTime, state.endTime) : null,
@@ -3892,7 +3915,15 @@ function saveSession(exerciseData, status) {
 
   state.sessions.push(session);
   // Persist to IndexedDB (async — does not block UI)
-  StorageManager.saveSession(session).catch(e => console.warn('[saveSession] IndexedDB write failed:', e));
+  // The draft is dropped only once the session is safely stored
+  const draftProfile = state.profile;
+  StorageManager.saveSession(session)
+    .then(() => { clearDraft(draftProfile); renderResumeCard(); })
+    .catch(e => {
+      console.warn('[saveSession] IndexedDB write failed:', e);
+      toast('Could not save on this device — your draft is kept', 'error');
+      renderResumeCard();
+    });
   prependHistoryCard(session);
 
   // ── Post-save hooks ──────────────────────────
@@ -3925,7 +3956,24 @@ function saveSession(exerciseData, status) {
   });
 }
 
+// The Cancel buttons: ask first whenever there is something to lose
+function requestCancelSession() {
+  const sets = countLoggedSets();
+  if (!state.startTime && !sets) { cancelSession(); return; }
+  showModal(
+    'Discard this session?',
+    sets ? `${sets} logged set${sets === 1 ? '' : 's'} will be lost. This cannot be undone.`
+         : 'The session has started but nothing is logged yet.',
+    [
+      { label: 'Keep training', cls: 'cancel', action: closeModal },
+      { label: 'Discard', cls: 'confirm', action: () => { closeModal(); clearDraft(); cancelSession(); } }
+    ]
+  );
+}
+
 function cancelSession() {
+  releaseWakeLock();
+  state._draftEnd = null;
   // Clear swap state, tempo flags, session override
   Object.keys(_swapState).forEach(k => delete _swapState[k]);
   state._tempoFlags = {};
@@ -3941,6 +3989,187 @@ function cancelSession() {
   document.getElementById('session-select-view').style.display = 'block';
   renderTracker();   // picker toggles unlock
 }
+
+/* ═══════════════════════════════════════════
+   SESSION DRAFT
+   The live workout exists only in the page until it is saved, so it is
+   copied to localStorage after every tap. If the phone drops the page,
+   the draft is offered back on the next open.
+═══════════════════════════════════════════ */
+const DRAFT_STALE_MS = 3 * 60 * 60 * 1000;
+const draftKey = profile => `wt_draft_${profile}`;
+
+function readDraft() {
+  try {
+    const d = JSON.parse(localStorage.getItem(draftKey(state.profile)));
+    return d && d.sessionId && Array.isArray(d.exercises) ? d : null;
+  } catch(e) { return null; }
+}
+
+function clearDraft(profile = state.profile) {
+  localStorage.removeItem(draftKey(profile));
+}
+
+function countLoggedSets() {
+  return [...document.querySelectorAll('#tracker-ex-list .set-row')].filter(row => {
+    const { reps, rir } = readSetValues(row);
+    return reps || rir;   // loads are prefilled, so they don't count
+  }).length;
+}
+
+function saveDraft() {
+  const session = state.activeSessionId && getSessionById(state.activeSessionId);
+  if (!session) return;
+  const notes = document.getElementById('session-notes-input').value;
+  const logged = countLoggedSets();
+  if (!state.startTime && !logged && !notes && !readDraft()) return;   // just browsing
+  // Opening a session to look at it must not replace another one's draft
+  if (!state.startTime && !logged && !notes && readDraft().sessionId !== session.id) return;
+
+  const draft = {
+    sessionId: session.id,
+    startTime: state.startTime?.toISOString() || null,
+    savedAt:   Date.now(),
+    logged,
+    notes,
+    notePills: [...document.querySelectorAll('.notes-pill.selected')].map(p => p.dataset.value),
+    tempo:     { ...state._tempoFlags },
+    exercises: session.exercises.map((ex, idx) => ({
+      name: ex.name,
+      swapped: !!_swapState[ex.name],
+      sets: [...document.querySelectorAll(`#sets-${session.id}-${idx} .set-row`)].map(readSetValues),
+    })),
+  };
+  try { localStorage.setItem(draftKey(state.profile), JSON.stringify(draft)); }
+  catch(e) { console.warn('[draft] save failed:', e); }
+}
+
+// Handlers update the inputs during the event; save once they have run
+let _draftTimer = null;
+['click', 'input', 'change'].forEach(type => document.addEventListener(type, () => {
+  if (!state.activeSessionId) return;
+  clearTimeout(_draftTimer);
+  _draftTimer = setTimeout(saveDraft, 100);
+}));
+window.addEventListener('pagehide', saveDraft);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveDraft();
+});
+
+function draftSummary(d) {
+  const when = new Date(d.startTime || d.savedAt);
+  return `${formatDateIT(localDateStr(when))}, ${formatTime(when)} · ${d.logged} set${d.logged === 1 ? '' : 's'} logged`;
+}
+
+// openInstead: the session the user tapped while this draft was waiting
+function offerDraftResume(openInstead) {
+  const d = readDraft();
+  const session = d && getSessionById(d.sessionId);
+  if (!session) return;
+  showModal('Resume your workout?', `<strong>${esc(session.name)}</strong> was not saved.<br>${draftSummary(d)}`, [
+    openInstead
+      ? { label: 'Discard it', cls: 'confirm', action: () => {
+          closeModal();
+          clearDraft();
+          selectTrackerSession(openInstead);
+        } }
+      : { label: 'Not now', cls: 'cancel', action: closeModal },
+    { label: 'Resume', cls: 'save', action: () => { closeModal(); resumeDraft(); } }
+  ]);
+}
+
+// Stays on the Track tab for as long as an unsaved session is waiting
+function renderResumeCard() {
+  const slot = document.getElementById('resume-draft-slot');
+  if (!slot) return;
+  const d = state.profile && !state.activeSessionId ? readDraft() : null;
+  const session = d && getSessionById(d.sessionId);
+  slot.innerHTML = session ? `<div class="resume-card">
+      <div class="resume-card-title">Unsaved session: ${esc(session.name)}</div>
+      <div class="resume-card-sub">${draftSummary(d)}</div>
+      <div class="resume-card-actions">
+        <button class="end-btn secondary" onclick="discardDraft()">Discard</button>
+        <button class="end-btn primary" onclick="resumeDraft()">Resume</button>
+      </div>
+    </div>` : '';
+}
+
+function discardDraft() {
+  showModal('Discard this session?', 'The unsaved sets will be lost. This cannot be undone.', [
+    { label: 'Keep it', cls: 'cancel', action: closeModal },
+    { label: 'Discard', cls: 'confirm', action: () => { closeModal(); clearDraft(); renderResumeCard(); } }
+  ]);
+}
+
+let _resuming = false;
+function resumeDraft() {
+  const d = readDraft();
+  const session = d && getSessionById(d.sessionId);
+  if (!session) { toast('That session is no longer in the programme', 'error'); return; }
+  switchTab('tracker');
+  _resuming = true;
+  try { selectTrackerSession(d.sessionId); } finally { _resuming = false; }
+  state._tempoFlags = { ...d.tempo };
+
+  session.exercises.forEach((primary, idx) => {
+    const saved = d.exercises.find(e => e.name === primary.name);
+    if (!saved || !saved.sets.length) return;
+    const card = document.getElementById(`tex-${session.id}-${idx}`);
+    if (saved.swapped && card) toggleExerciseSwap(primary.name, card, null);
+    const box = document.getElementById(`sets-${session.id}-${idx}`);
+    if (!box) return;
+    const ex = getTrackedExDef(session, idx);
+    const rx = getExercisePrescription(session.id, ex);
+    const prev = rx.last ? rx.last.ex.sets : [];
+    box.innerHTML = saved.sets.map((set, i) =>
+      buildSetRow(i, ex, isDeloadWeek(), session.id, idx, set, prev[i] || null, rx)).join('');
+    box.querySelectorAll('.set-row').forEach(row => {
+      if (!isSetComplete(row)) return;
+      updateSetSummary(row);
+      row.classList.add('set-collapsed');
+    });
+    const count = document.getElementById(`set-count-${session.id}-${idx}`);
+    if (count) count.textContent = `${saved.sets.length} sets`;
+  });
+
+  const notes = document.getElementById('session-notes-input');
+  document.querySelectorAll('.notes-pill').forEach(p =>
+    p.classList.toggle('selected', (d.notePills || []).includes(p.dataset.value)));
+  notes.value = d.notes || '';
+
+  if (d.startTime) {
+    state.startTime = new Date(d.startTime);
+    document.getElementById('start-btn').classList.add('hidden');
+    document.getElementById('end-btn').classList.remove('hidden');
+    document.getElementById('start-time-display').textContent = `Started: ${formatTime(state.startTime)}`;
+    document.getElementById('start-time-display').classList.remove('hidden');
+    renderActivePowerSlot();
+    requestWakeLock();
+  }
+  if (Date.now() - d.savedAt > DRAFT_STALE_MS) state._draftEnd = new Date(d.savedAt);
+  toast('Session resumed', 'success');
+}
+
+// ── Keep the screen on while a session is running ──
+let _wakeLock = null;
+async function requestWakeLock() {
+  if (!navigator.wakeLock || _wakeLock || !state.startTime) return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    if (!state.startTime || _wakeLock) { lock.release(); return; }   // ended while waiting
+    _wakeLock = lock;
+    lock.addEventListener('release', () => { if (_wakeLock === lock) _wakeLock = null; });
+  } catch(e) { /* low battery or unsupported: the screen just locks as usual */ }
+}
+function releaseWakeLock() {
+  const lock = _wakeLock;
+  _wakeLock = null;
+  lock?.release().catch(() => {});
+}
+// The browser drops the lock whenever the app is hidden
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestWakeLock();
+});
 
 /* ═══════════════════════════════════════════
    RENDER — HISTORY TAB
@@ -5251,6 +5480,12 @@ function renderExerciseChart(key, exName, accentColor, scope) {
     });
   });
 
+  if (typeof Chart === 'undefined') {   // never cached and no connection
+    const wrap = document.getElementById(`chart-wrap-${key}`);
+    if (wrap) wrap.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:16px;text-align:center">Charts need a connection the first time. Reopen the app when you are online.</div>';
+    return;
+  }
+
   // Destroy both existing charts before re-rendering
   [canvas, subCanvas].forEach(c => { if (c && Chart.getChart(c)) Chart.getChart(c).destroy(); });
 
@@ -5549,6 +5784,22 @@ function filterHistory(filter, btn) {
   }
 }
 
+// Remove sessions here and on Drive, and remember they were deleted so a
+// device that still holds a copy drops it instead of uploading it again.
+function removeSessions(list) {
+  const now = Date.now();
+  const ids = new Set(list.map(s => s.id));
+  const marks = {};
+  list.forEach(s => { marks[s.id] = Math.max(now, sessionStamp(s) + 1); });
+  state.deletedSessions = mergeDeletedSessions(state.deletedSessions, marks);
+  saveSettings(false);
+  state.sessions = state.sessions.filter(s => !ids.has(s.id));
+  ids.forEach(id => StorageManager.deleteSession(id)
+    .catch(e => console.warn('[removeSessions] IndexedDB delete failed:', e)));
+  // The sync publishes the marks and deletes the Drive files
+  if (state.driveConnected) syncSessionsFromDrive(false);
+}
+
 function deleteSession(id) {
   showModal(
     'Delete Session',
@@ -5557,12 +5808,10 @@ function deleteSession(id) {
       { label: 'Cancel', cls: 'cancel', action: closeModal },
       { label: 'Delete', cls: 'confirm', action: () => {
         const deleted = state.sessions.find(s => s.id === id);
-        state.sessions = state.sessions.filter(s => s.id !== id);
-        StorageManager.deleteSession(id).catch(e => console.warn('[deleteSession] IndexedDB delete failed:', e));
+        if (deleted) removeSessions([deleted]);
         removeHistoryCard(id);
         closeModal();
         toast('Session deleted', 'info');
-        if (deleted && state.driveConnected) deleteSessionFromDrive(deleted);
       }}
     ]
   );
@@ -5593,11 +5842,9 @@ function exportCSV() {
 }
 
 function exportJSON() {
-  if (!state.sessions.length) { toast('No sessions to export', 'info'); return; }
-
   const backup = {
     _type:    'WorkoutTrackerBackup',
-    _v:       1,
+    _v:       2,
     appVersion: APP_VERSION,
     profile:  state.profile,
     exportedAt: new Date().toISOString(),
@@ -5607,6 +5854,8 @@ function exportJSON() {
       const { profileId, ...clean } = s;
       return clean;
     }),
+    // Programme edits, weight log, equipment, mesocycle and goal
+    settings: settingsSnapshot(),
   };
 
   const json = JSON.stringify(backup, null, 2);
@@ -5614,7 +5863,7 @@ function exportJSON() {
   a.href     = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   a.download = `${state.profile}_workout_backup_${new Date().toISOString().split('T')[0]}.json`;
   a.click();
-  toast(`Exported ${state.sessions.length} sessions as JSON`, 'success');
+  toast(`Exported ${state.sessions.length} sessions, programme and weight log`, 'success');
 }
 
 /* ═══════════════════════════════════════════
@@ -6022,21 +6271,24 @@ function updateFolderPickerDisplay() {
 }
 
 // ── FOLDER MANAGEMENT ──────────────────────
-async function driveRequest(url, options = {}) {
+// Every Drive call goes through here: adds the token, gives up after 30 s,
+// and throws on any HTTP error so a failure can't pass for a success.
+async function driveFetch(url, options = {}) {
   if (!state.driveToken) throw new Error('No Drive token');
   const res = await fetch(url, {
     ...options,
-    headers: {
-      'Authorization': `Bearer ${state.driveToken}`,
-      'Content-Type': 'application/json',
-      ...(options.headers || {})
-    }
+    ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {}),
+    headers: { 'Authorization': `Bearer ${state.driveToken}`, ...(options.headers || {}) }
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error?.message || `HTTP ${res.status}`);
   }
-  return res.json();
+  return res;
+}
+
+async function driveRequest(url, options = {}) {
+  return (await driveFetch(url, options)).json();
 }
 
 async function ensureDriveFolder() {
@@ -6045,40 +6297,60 @@ async function ensureDriveFolder() {
 }
 
 // ── SAVE SESSION TO DRIVE (appDataFolder) ──
+// Create or overwrite one file. Throws unless Drive confirms the write.
+async function driveUpload(filename, content) {
+  const body = JSON.stringify(content);
+  const q    = `name='${filename}' and 'appDataFolder' in parents and trashed=false`;
+  const res  = await driveRequest(
+    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=appDataFolder`
+  );
+  const existing = res.files?.[0]?.id;
+  let up;
+  if (existing) {
+    up = await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${existing}?uploadType=media&fields=id,modifiedTime`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body
+    });
+  } else {
+    const meta = JSON.stringify({ name: filename, parents: ['appDataFolder'] });
+    const form = new FormData();
+    form.append('metadata', new Blob([meta], { type: 'application/json' }));
+    form.append('file',     new Blob([body],  { type: 'application/json' }));
+    up = await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', {
+      method: 'POST',
+      body: form
+    });
+  }
+  return up.json();
+}
+
+// When this copy of a session was last edited (0 = never since it was logged)
+function sessionStamp(s) { return Number(s?.modifiedAt) || 0; }
+
+// What this device last saw on Drive: id → { t: file modifiedTime, m: session stamp }
+function readDriveSeen(profile) {
+  try { return JSON.parse(localStorage.getItem(`wt_drive_seen_${profile}`)) || {}; }
+  catch(e) { return {}; }
+}
+function markDriveSeen(profile, id, entry) {
+  const seen = readDriveSeen(profile);
+  if (entry) seen[id] = entry; else delete seen[id];
+  try { localStorage.setItem(`wt_drive_seen_${profile}`, JSON.stringify(seen)); } catch(e) {}
+}
+
 async function saveToDrive(sessionData, skipProgrammeSave) {
   try {
     if (!state.driveToken) return;
-    // Filename namespaced by profile so Alex and Je don't collide
-    const filename = `${state.profile}_session_${sessionData.id}.json`;
-    const body     = JSON.stringify(sessionData);
-
-    // Check if file already exists (update vs create)
-    const q   = `name='${filename}' and 'appDataFolder' in parents and trashed=false`;
-    const res = await driveRequest(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=appDataFolder`
-    );
-
-    if (res.files?.length > 0) {
-      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${res.files[0].id}?uploadType=media`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
-        body
-      });
-    } else {
-      const meta = JSON.stringify({ name: filename, parents: ['appDataFolder'] });
-      const form = new FormData();
-      form.append('metadata', new Blob([meta], { type: 'application/json' }));
-      form.append('file',     new Blob([body],  { type: 'application/json' }));
-      await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${state.driveToken}` },
-        body: form
-      });
-    }
+    const profile = state.profile;
+    // Device-local fields stay off Drive
+    const { _conflict, profileId, ...clean } = sessionData;
+    const file = await driveUpload(sessionFileName(profile, clean.id), clean);
+    markDriveSeen(profile, clean.id, { t: file.modifiedTime, m: sessionStamp(clean) });
 
     // Only save programme config when explicitly requested (not on every session upload)
     if (!skipProgrammeSave) {
-      await saveProgrammeToDrive();
+      if (!(await saveProgrammeToDrive())) throw new Error('Programme upload failed');
       toast('Saved to Google Drive ✓', 'success');
     }
   } catch(e) {
@@ -6089,8 +6361,9 @@ async function saveToDrive(sessionData, skipProgrammeSave) {
 }
 
 // ── SAVE PROGRAMME CONFIG TO DRIVE ─────────
+// Resolves true only when Drive confirmed the write.
 async function saveProgrammeToDrive() {
-  if (!state.driveToken) return;
+  if (!state.driveToken) return false;
   try {
     const filename = `${state.profile}_programme.json`;
     const config = {
@@ -6104,32 +6377,16 @@ async function saveProgrammeToDrive() {
       // The whole programme: custom sessions, added exercises, muscles,
       // progression models. `full` tells older readers to take it as-is.
       full: true,
+      deletedSessions: state.deletedSessions || {},
       patches: state.programmePatches || [],
       sessions: serializeSessions()
     };
-    const body = JSON.stringify(config);
-    const q    = `name='${filename}' and 'appDataFolder' in parents and trashed=false`;
-    const res  = await driveRequest(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=appDataFolder`
-    );
-    if (res.files?.length > 0) {
-      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${res.files[0].id}?uploadType=media`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${state.driveToken}`, 'Content-Type': 'application/json' },
-        body
-      });
-    } else {
-      const meta = JSON.stringify({ name: filename, parents: ['appDataFolder'] });
-      const form = new FormData();
-      form.append('metadata', new Blob([meta], { type: 'application/json' }));
-      form.append('file',     new Blob([body],  { type: 'application/json' }));
-      await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-        method: 'POST',
-        headers: { 'Authorization': `Bearer ${state.driveToken}` },
-        body: form
-      });
-    }
-  } catch(e) { console.warn('Programme config save failed:', e); }
+    await driveUpload(filename, config);
+    return true;
+  } catch(e) {
+    console.warn('Programme config save failed:', e);
+    return false;
+  }
 }
 
 // ── LOAD PROGRAMME CONFIG FROM DRIVE ───────
@@ -6144,20 +6401,27 @@ async function loadProgrammeFromDrive() {
       `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id)&spaces=appDataFolder`
     );
     // No config on Drive yet — our log is the only copy, so push it.
-    if (!res.files?.length) return (state.weightLog || []).length > 0;
-    const fileRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${res.files[0].id}?alt=media&spaces=appDataFolder`, {
-      headers: { 'Authorization': `Bearer ${state.driveToken}` }
-    });
-    const config = await fileRes.json();
+    if (!res.files?.length) return (state.weightLog || []).length > 0 || Object.keys(state.deletedSessions || {}).length > 0;
+    const profile = state.profile;
+    const config = await driveRequest(
+      `https://www.googleapis.com/drive/v3/files/${res.files[0].id}?alt=media&spaces=appDataFolder`);
+    if (state.profile !== profile) return false;   // switched while loading
 
     // ── Weight log: two-way merge, newest write per date wins ───
     // Unlike the settings below, this never lets one device win outright —
     // both sides keep every entry the other recorded.
     const remoteLog = mergeWeightLogs(config.weightLog, []);
     const mergedLog = mergeWeightLogs(state.weightLog, remoteLog);
-    const needsPush = JSON.stringify(mergedLog) !== JSON.stringify(remoteLog);
+    let needsPush = JSON.stringify(mergedLog) !== JSON.stringify(remoteLog);
     applyWeightLog(mergedLog);
+
+    // ── Deleted sessions: both devices' deletions add up ────────
+    const remoteDel = mergeDeletedSessions(config.deletedSessions, {});
+    const localDel  = state.deletedSessions || {};
+    const mergedDel = mergeDeletedSessions(localDel, remoteDel);
+    const differs   = other => Object.keys(mergedDel).some(id => mergedDel[id] !== other[id]);
+    if (differs(remoteDel)) needsPush = true;
+    if (differs(localDel)) { state.deletedSessions = mergedDel; saveSettings(false); }
 
     // ── Settings: whichever device edited last wins ─────────────
     // Without this the periodic sync would keep reverting edits made on
@@ -6239,7 +6503,7 @@ async function loadProgrammeFromDrive() {
     // the local version stale and pick the edits up on a later sync.
     return needsPush || localVersion > remoteVersion;
   } catch(e) { console.warn('[Drive] Programme config load failed:', e); }
-  return false;
+  return null;   // could not read it
 }
 
 /* ═══════════════════════════════════════════
@@ -6250,198 +6514,181 @@ async function loadProgrammeFromDrive() {
 let _driveLastError = null;
 
 
-// ── LIST ALL SESSION FILES ON DRIVE ────────
-async function listDriveSessionFiles() {
-  // appDataFolder: query by space, not by parent folder ID
-  let files = [];
+// Files are named {profile}_session_{id}.json; both profiles may share one Drive
+const sessionFileName = (profile, id) => `${profile}_session_${id}.json`;
+
+// ── LIST THIS PROFILE'S SESSION FILES ──────
+// Resolves Map(session id → { id, name, modifiedTime })
+async function listDriveSessionFiles(profile) {
+  const prefix = `${profile}_session_`;
+  const byId = new Map();
   let pageToken = null;
   do {
-    const q   = `name contains '_session_' and trashed=false`;
-    let url   = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id,name,modifiedTime)&pageSize=1000`;
+    // Filtered here, not in the query: Drive's name search only matches prefixes
+    let url = `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent('trashed=false')}&spaces=appDataFolder&fields=nextPageToken,files(id,name,modifiedTime)&pageSize=1000`;
     if (pageToken) url += `&pageToken=${encodeURIComponent(pageToken)}`;
     const res = await driveRequest(url);
-    files     = files.concat(res.files || []);
+    (res.files || []).forEach(f => {
+      if (f.name.startsWith(prefix) && f.name.endsWith('.json')) byId.set(f.name.slice(prefix.length, -5), f);
+    });
     pageToken = res.nextPageToken || null;
   } while (pageToken);
-  return files;
+  return byId;
 }
 
-// ── FETCH A SINGLE SESSION FILE CONTENT ────
-async function fetchDriveSessionFile(fileId) {
-  // alt=media fetches file content by ID — works fine with appDataFolder
-  const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&spaces=appDataFolder`, {
-    headers: { 'Authorization': `Bearer ${state.driveToken}` }
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+// Union of two { session id: deleted at } maps, newest mark per id
+function mergeDeletedSessions(a, b) {
+  const out = {};
+  [a, b].forEach(map => Object.entries(map && typeof map === 'object' ? map : {}).forEach(([id, ts]) => {
+    const n = Number(ts);
+    if (n > 0 && n > (out[id] || 0)) out[id] = n;
+  }));
+  return out;
 }
 
-// ── DELETE SESSION FILE FROM DRIVE ─────────
-async function deleteSessionFromDrive(session) {
-  if (!state.driveToken) return;
-  try {
-    // Find the file by session ID embedded in the filename
-    const q   = `name contains '_${session.id}.json' and trashed=false`;
-    const res = await driveRequest(
-      `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(q)}&spaces=appDataFolder&fields=files(id,name)`
-    );
-    if (!res.files || !res.files.length) return;
-    await fetch(`https://www.googleapis.com/drive/v3/files/${res.files[0].id}`, {
-      method: 'DELETE',
-      headers: { 'Authorization': `Bearer ${state.driveToken}` }
-    });
-  } catch(e) { console.warn('Drive delete failed:', e); }
+// Deleted, and not edited or restored since
+function isDeletedSession(s) {
+  return ((state.deletedSessions || {})[s.id] || 0) > sessionStamp(s);
 }
 
 // ── MAIN SYNC FUNCTION ──────────────────────
 // showToast: true for manual sync, false for background auto-sync on load
-// Resolves true when the sync ran, false when it could not.
-async function syncSessionsFromDrive(showToast) {
+// Resolves true when everything synced, false when anything failed.
+// One sync at a time: a call made during a run gets a fresh run after it,
+// so a session saved mid-sync is still uploaded.
+let _syncRunning = null;
+let _syncQueued  = null;
+function syncSessionsFromDrive(showToast) {
+  if (_syncRunning) {
+    _syncQueued = _syncQueued || _syncRunning.then(() => { _syncQueued = null; return syncSessionsFromDrive(showToast); });
+    return _syncQueued;
+  }
+  _syncRunning = runDriveSync(showToast).finally(() => { _syncRunning = null; });
+  return _syncRunning;
+}
+
+async function runDriveSync(showToast) {
   if (!state.driveToken) return false;
+  const profile  = state.profile;
+  const switched = () => state.profile !== profile;
+  const inBatches = async (items, size, fn) => {
+    const out = [];
+    for (let i = 0; i < items.length && !switched(); i += size) {
+      out.push(...await Promise.allSettled(items.slice(i, i + size).map(fn)));
+    }
+    return out;
+  };
 
   try {
     if (showToast) toast('Syncing with Google Drive…', 'info');
 
-    // Config (weight log, meso dates, exercise edits) rides its own file and
-    // must round-trip on every sync — not only at connect time, or a weight
-    // logged on one device never reaches the other.
+    // Config (weight log, deletions, meso dates, exercise edits) rides its own
+    // file and must round-trip on every sync — not only at connect time.
     let configPushed = false;
-    try {
-      if (await loadProgrammeFromDrive()) {
-        await saveProgrammeToDrive();
-        configPushed = true;
-      }
-    } catch(e) { console.warn('[Drive] Config sync failed:', e); }
-
-    const driveFiles = await listDriveSessionFiles();
-    if (!driveFiles.length && showToast) {
-      toast(configPushed ? 'Settings synced' : 'Drive is empty — nothing to sync', 'info');
-      updateLastSynced();
-      return true;
+    let failed = 0;
+    const configNeedsPush = await loadProgrammeFromDrive();
+    // Without the other device's deletions we could upload a deleted session
+    if (configNeedsPush === null) throw new Error('could not read settings from Drive');
+    if (configNeedsPush) {
+      configPushed = await saveProgrammeToDrive();
+      if (!configPushed) failed++;
     }
 
-    // Build maps for conflict detection
-    const localById  = new Map(state.sessions.map(s => [s.id, s]));
-    const driveIdMap = new Map(); // driveId → driveFile metadata
-    driveFiles.forEach(f => {
-      const m = f.name.match(/_([^_]+)\.json$/);
-      if (m) driveIdMap.set(m[1], f);
+    const files = await listDriveSessionFiles(profile);
+    if (switched()) return false;
+    const findLocal = id => state.sessions.find(s => s.id === id);
+    let newCount = 0, updated = 0, removed = 0, uploadCount = 0;
+
+    // ── STEP 1: Drop sessions deleted on the other device ─────────
+    state.sessions.filter(isDeletedSession).forEach(s => {
+      state.sessions = state.sessions.filter(x => x.id !== s.id);
+      StorageManager.deleteSession(s.id).catch(e => console.warn('[sync] IndexedDB delete failed:', e));
+      removed++;
     });
 
-    // ── STEP 1: Fetch Drive sessions not present locally ──────────
-    let newCount = 0;
-    const toFetch = driveFiles.filter(f => {
-      const m = f.name.match(/_([^_]+)\.json$/);
-      return m && !localById.has(m[1]);
-    });
+    // ── STEP 2: Fetch files that are new or changed since last seen ─
+    let seen = readDriveSeen(profile);
+    const toFetch = [...files].filter(([id, f]) => !findLocal(id) || seen[id]?.t !== f.modifiedTime);
+    const unread  = new Set(toFetch.map(([id]) => id));   // never overwrite what we couldn't read
+    const pulled  = [];
+    const results = await inBatches(toFetch, 10, async ([id, f]) => {
+      const raw = await driveRequest(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media&spaces=appDataFolder`);
+      if (switched()) return;
+      const [remote] = Validator.sessions([raw]);
+      if (!remote || remote.id !== id) return;
+      delete remote._conflict;   // a flag from another device means nothing here
+      const local = findLocal(id);
 
-    const fetched = await Promise.allSettled(toFetch.map(f => fetchDriveSessionFile(f.id)));
-
-    fetched.forEach((result, i) => {
-      if (result.status !== 'fulfilled' || !result.value?.id) return;
-      const remote = result.value;
-
-      // Guard: ID genuinely absent locally
-      if (localById.has(remote.id)) return;
-
-      // ── CONFLICT TYPE A: Same date + sessionId but different ID ──
-      // This means two devices independently logged the same session.
-      const duplicate = state.sessions.find(s =>
-        s.id !== remote.id &&
-        s.date === remote.date &&
-        s.sessionId === remote.sessionId
-      );
-
-      if (duplicate) {
-        // Flag both for user review — don't auto-resolve
-        duplicate._conflict = true;
-        remote._conflict    = true;
-        state.sessions.push(remote);
-        newCount++;
-      } else {
-        state.sessions.push(remote);
-        newCount++;
+      if (!local && isDeletedSession(remote)) {
+        await driveFetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, { method: 'DELETE' });
+        files.delete(id);
+        markDriveSeen(profile, id, null);
+        return;
       }
-      localById.set(remote.id, remote);
-    });
+      unread.delete(id);
+      markDriveSeen(profile, id, { t: f.modifiedTime, m: sessionStamp(remote) });
 
-    // ── STEP 2: Handle same-ID sessions where content may differ ──
-    // Drive file exists AND local copy exists → compare timestamps
-    const sharedIds = [...driveIdMap.keys()].filter(id => localById.has(id));
-    const contentChecks = await Promise.allSettled(
-      sharedIds
-        .filter(id => {
-          // Only fetch if Drive modifiedTime is newer than local endTime
-          const driveFile = driveIdMap.get(id);
-          const localSess = localById.get(id);
-          const driveTime = new Date(driveFile.modifiedTime).getTime();
-          const localTime = localSess.endTime ? new Date(localSess.endTime).getTime() : 0;
-          return driveTime > localTime + 5000; // 5s tolerance
-        })
-        .map(id => fetchDriveSessionFile(driveIdMap.get(id).id).then(data => ({ id, data })))
-    );
-
-    contentChecks.forEach(result => {
-      if (result.status !== 'fulfilled') return;
-      const { id, data } = result.value;
-      const local = localById.get(id);
-      if (!local || !data) return;
-
-      // Newer Drive version wins — replace local silently
-      const idx = state.sessions.findIndex(s => s.id === id);
-      if (idx !== -1) {
-        state.sessions[idx] = data;
-        localById.set(id, data);
+      if (!local) {
+        // Same workout logged separately on two devices: let the user pick
+        const twin = state.sessions.find(s => s.date === remote.date && s.sessionId === remote.sessionId);
+        if (twin) { twin._conflict = true; remote._conflict = true; pulled.push(twin); }
+        state.sessions.push(remote);
+        pulled.push(remote);
+        newCount++;
+        return;
+      }
+      // Newest edit wins. Equal stamps with different content are edits made
+      // before sessions carried one; Drive wins those, as it always did.
+      const content = s => JSON.stringify([s.date, s.status, s.notes, s.exercises]);
+      const [localClean] = Validator.sessions([local]);
+      if (sessionStamp(remote) > sessionStamp(local)
+          || (sessionStamp(remote) === sessionStamp(local) && content(remote) !== content(localClean || local))) {
+        if (local._conflict) remote._conflict = true;
+        state.sessions[state.sessions.indexOf(local)] = remote;
+        pulled.push(remote);
+        updated++;
       }
     });
+    if (switched()) return false;
+    failed += results.filter(r => r.status === 'rejected').length;
 
-    // ── STEP 3: Push local sessions not on Drive ──────────────────
-    // Upload in batches of 5 in parallel to avoid rate limits.
-    // Programme config saved once at the end — not per session.
-    let uploadCount = 0;
-    const toUpload = state.sessions.filter(s => !driveIdMap.has(s.id));
-
-    const BATCH_SIZE = 5;
-    for (let i = 0; i < toUpload.length; i += BATCH_SIZE) {
-      const batch = toUpload.slice(i, i + BATCH_SIZE);
-      const results = await Promise.allSettled(
-        batch.map(session => saveToDrive(session, true)) // skipProgrammeSave = true
-      );
-      uploadCount += results.filter(r => r.status === 'fulfilled').length;
-      const failed = results.filter(r => r.status === 'rejected').length;
-      if (failed > 0) console.warn(`[Drive] ${failed} session(s) failed to upload in this batch`);
-    }
+    // ── STEP 3: Push sessions Drive lacks or holds an older copy of ─
+    seen = readDriveSeen(profile);
+    const toUpload = state.sessions.filter(s =>
+      !files.has(s.id) || (!unread.has(s.id) && sessionStamp(s) > (seen[s.id]?.m || 0)));
+    const uploads = await inBatches(toUpload, 5, s => saveToDrive(s, true));
+    if (switched()) return false;
+    uploadCount = uploads.filter(r => r.status === 'fulfilled').length;
+    failed     += uploads.length - uploadCount;
 
     // Save programme config once after all uploads
-    if (uploadCount > 0 && !configPushed) {
-      await saveProgrammeToDrive().catch(e => console.warn('[Drive] Programme save failed:', e));
-    }
+    if (uploadCount > 0 && !configPushed && !(await saveProgrammeToDrive())) failed++;
+    if (switched()) return false;
 
     // ── STEP 4: Sort, persist, render ────────────────────────────
-    if (newCount > 0 || uploadCount > 0 || contentChecks.some(r => r.status === 'fulfilled')) {
+    if (pulled.length || removed) {
       state.sessions.sort((a, b) => new Date(a.date) - new Date(b.date));
-      // Persist all sessions to IndexedDB after sync merge
-      StorageManager.saveSessions(state.sessions).catch(e => console.warn('[sync] IndexedDB bulk save failed:', e));
+      if (pulled.length) StorageManager.saveSessions(pulled).catch(e => console.warn('[sync] IndexedDB bulk save failed:', e));
       renderHistory();
+      if (document.getElementById('panel-dashboard')?.classList.contains('active')) renderDashboard();
     }
 
-    updateLastSynced();
+    if (!failed) updateLastSynced();
 
     // ── STEP 5: Surface conflicts to the user ────────────────────
     const conflicts = state.sessions.filter(s => s._conflict);
-    if (conflicts.length > 0) {
-      showConflictBanner(conflicts);
-    }
+    if (conflicts.length > 0) showConflictBanner(conflicts);
 
     if (showToast) {
       const parts = [];
-      if (newCount > 0)    parts.push(`${newCount} pulled`);
+      if (newCount + updated > 0) parts.push(`${newCount + updated} pulled`);
       if (uploadCount > 0) parts.push(`${uploadCount} pushed`);
-      if (conflicts.length > 0) parts.push(`${conflicts.length / 2 | 0} conflict${conflicts.length > 2 ? 's' : ''} need review`);
-      toast(parts.length ? parts.join(' · ') : 'Already up to date', parts.length ? 'success' : 'success');
+      if (removed > 0)     parts.push(`${removed} deleted`);
+      if (failed > 0)      parts.push(`${failed} failed, will retry`);
+      if (conflicts.length > 0) parts.push(`${conflicts.length} possible duplicates to review`);
+      toast(parts.length ? parts.join(' · ') : 'Already up to date', failed ? 'error' : 'success');
     }
-    return true;
+    return !failed;
 
   } catch(e) {
     console.error('[Drive] Sync failed:', e?.message || e);
@@ -6450,7 +6697,6 @@ async function syncSessionsFromDrive(showToast) {
   }
 }
 
-// ── CONFLICT BANNER ────────────────────────
 function showConflictBanner(conflicts) {
   document.getElementById('sync-conflict-banner')?.remove();
 
@@ -6533,8 +6779,7 @@ function resolveConflict(sessionId, action) {
   if (action === 'delete') {
     const session = state.sessions.find(s => s.id === sessionId);
     if (session) {
-      state.sessions = state.sessions.filter(s => s.id !== sessionId);
-      if (state.driveConnected) deleteSessionFromDrive(session);
+      removeSessions([session]);
     }
   } else {
     // Keep: just clear the conflict flag
@@ -6584,7 +6829,7 @@ async function pushAllSessionsToDrive() {
     }
 
     // Save programme config once at the end
-    await saveProgrammeToDrive().catch(() => {});
+    if (!(await saveProgrammeToDrive())) failed++;
 
     updateLastSynced();
     toast(`Pushed ${success} sessions to Drive${failed > 0 ? ` · ${failed} failed` : ''}`, 'success');
@@ -8075,8 +8320,9 @@ function showDeloadReview() {
         const lastSess = state.sessions[state.sessions.length - 1];
         if (lastSess) {
           lastSess.notes = [lastSess.notes, `Block review: ${feel}`].filter(Boolean).join(' · ');
+          lastSess.modifiedAt = Date.now();
           StorageManager.saveSession(lastSess).catch(e => console.warn('[deloadReview] IndexedDB save failed:', e));
-          if (state.driveConnected) saveToDrive(lastSess);
+          if (state.driveConnected) saveToDrive(lastSess).catch(() => {});
         }
       }
       closeModal();
@@ -8312,7 +8558,7 @@ async function syncAtSessionBoundary(when) {
     updateDriveStatus(true);
     startDriveSyncInterval();
   }
-  const signature = () => state.sessions.map(s => `${s.id}:${s.endTime || ''}`).join(',');
+  const signature = () => state.sessions.map(s => `${s.id}:${s.modifiedAt || s.endTime || ''}`).join(',');
   const before = signature();
   if (!(await syncSessionsFromDrive(false))) return false;
   return { changed: signature() !== before };
@@ -8469,6 +8715,7 @@ function saveEditedSession(sessionId) {
 
   const notesEl = document.getElementById('edit-session-notes');
   if (notesEl) sess.notes = notesEl.value.trim();
+  sess.modifiedAt = Date.now();
 
   StorageManager.saveSession(sess).catch(e => console.warn('[saveEditedSession] IndexedDB save failed:', e));
   if (state.driveConnected) saveToDrive(sess).catch(() => {});
@@ -8476,125 +8723,6 @@ function saveEditedSession(sessionId) {
   renderDashboard();
   closeModal();
   toast('Session updated', 'success');
-}
-
-/* ═══════════════════════════════════════════
-   LONG PRESS FOR REP PILLS (MOBILE)
-═══════════════════════════════════════════ */
-(function() {
-  let _lpTimer = null;
-  let _lpTarget = null;
-  let _lpMoved = false;
-
-  function startLongPress(e) {
-    const pill = e.currentTarget;
-    if (!pill.dataset.reps) return;
-    _lpMoved = false;
-    _lpTarget = pill;
-    _lpTimer = setTimeout(() => {
-      if (!_lpMoved && _lpTarget === pill) {
-        // Trigger selection
-        pill.click();
-        // Haptic feedback if available
-        if (navigator.vibrate) navigator.vibrate(30);
-      }
-    }, 380);
-  }
-
-  function cancelLongPress() {
-    if (_lpTimer) { clearTimeout(_lpTimer); _lpTimer = null; }
-    _lpTarget = null;
-  }
-
-  function moveLongPress() {
-    _lpMoved = true;
-    cancelLongPress();
-  }
-
-  // Attach to rep pills dynamically via event delegation
-  document.addEventListener('touchstart', function(e) {
-    const pill = e.target.closest('.input-pill[data-reps]');
-    if (pill) {
-      startLongPress({ currentTarget: pill });
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchend',   cancelLongPress, { passive: true });
-  document.addEventListener('touchcancel',cancelLongPress, { passive: true });
-  document.addEventListener('touchmove',  moveLongPress,   { passive: true });
-})();
-
-/* ═══════════════════════════════════════════
-   AUTO-UPDATE CHECK
-   On load, fetches the deployed page HEAD to
-   compare APP_VERSION. If a newer version is
-   found, shows a dismissible update banner.
-═══════════════════════════════════════════ */
-async function checkForAppUpdate() {
-  try {
-    // Fetch the live page with a cache-busting param
-    const res = await fetch(location.href.split('?')[0] + '?v=' + Date.now(), {
-      method: 'GET',
-      cache: 'no-store',
-      headers: { 'Accept': 'text/html' }
-    });
-    if (!res.ok) return;
-    const text = await res.text();
-    const match = text.match(/const APP_VERSION = '([^']+)'/);
-    if (!match) return;
-    const remoteVersion = match[1];
-    if (remoteVersion !== APP_VERSION) {
-      showUpdateBanner(remoteVersion);
-    }
-  } catch(e) {
-    // Network unavailable — silent fail
-  }
-}
-
-function showUpdateBanner(newVersion) {
-  // Remove any existing banner
-  document.getElementById('update-banner')?.remove();
-
-  const banner = document.createElement('div');
-  banner.id = 'update-banner';
-  banner.style.cssText = `
-    position:fixed;bottom:70px;left:50%;transform:translateX(-50%);
-    background:var(--bg-surface2);border:1px solid var(--green);border-radius:10px;
-    padding:10px 16px;display:flex;align-items:center;gap:12px;z-index:9999;
-    font-family:'DM Mono',monospace;font-size:11px;color:var(--text);
-    box-shadow:0 4px 24px #00000066;white-space:nowrap;
-  `;
-  banner.innerHTML = `
-    <span style="color:var(--green)">⟳</span>
-    <span>New version <strong>${newVersion}</strong> available</span>
-    <button onclick="applyAppUpdate()" style="
-      background:var(--green);color:#000;border:none;border-radius:6px;
-      padding:4px 12px;font-family:'DM Mono',monospace;font-size:11px;
-      font-weight:700;cursor:pointer">Update</button>
-    <button onclick="this.closest('#update-banner').remove()" style="
-      background:none;border:none;color:var(--text-dim);font-size:14px;
-      cursor:pointer;padding:0 2px;line-height:1">✕</button>
-  `;
-  document.body.appendChild(banner);
-}
-
-async function applyAppUpdate() {
-  try {
-    // Tell any waiting SW to activate immediately
-    const reg = await navigator.serviceWorker.getRegistration('./');
-    if (reg?.waiting) {
-      reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-      // Give the SW a moment to activate before reloading
-      await new Promise(r => setTimeout(r, 300));
-    } else {
-      // No waiting SW — clear caches and hard reload
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    }
-  } catch(e) {
-    console.warn('[SW] applyAppUpdate error:', e);
-  }
-  location.reload(true);
 }
 
 /* ═══════════════════════════════════════════
@@ -9911,6 +10039,11 @@ function renderProgressionSuggestions(session) {
 ═══════════════════════════════════════════ */
 const _origSelectTracker = selectTrackerSession;
 selectTrackerSession = function(sessionId) {
+  // An unsaved workout is never silently replaced by opening another card
+  if (!_resuming && readDraft() && getSessionById(readDraft().sessionId)) {
+    offerDraftResume(sessionId);
+    return;
+  }
   _origSelectTracker(sessionId);
   // Small delay to allow DOM to settle
   setTimeout(() => {
@@ -11787,7 +11920,7 @@ function saveExerciseEdit(sessionId, idx) {
       const affected = state.sessions.filter(s => s.sessionId === sessionId);
       affected.forEach(sess => {
         const histEx = sess.exercises.find(e => e.name === oldName);
-        if (histEx) histEx.name = next.name;
+        if (histEx) { histEx.name = next.name; sess.modifiedAt = Date.now(); }
       });
       if (!state.jeLadderKeyMap) state.jeLadderKeyMap = {};
       const existingTarget = state.jeLadderKeyMap[oldName];
@@ -11849,13 +11982,13 @@ function confirmRemoveExercise(sessionId, idx) {
 function deleteAllData() {
   showModal(
     'Delete All Session Data',
-    `This will permanently delete all ${state.sessions.length} sessions for <strong>${state.programme.name}</strong>. This cannot be undone.`,
+    `This will permanently delete all ${state.sessions.length} sessions for <strong>${state.programme.name}</strong>, including on Google Drive and your other devices once they sync. This cannot be undone.`,
     [
       { label: 'Cancel', cls: 'cancel', action: closeModal },
       { label: 'Delete Everything', cls: 'confirm', action: () => {
-        state.sessions = [];
-        StorageManager.clearSessions(state.profile).catch(e => console.warn('[deleteAllData] IndexedDB clear failed:', e));
+        removeSessions(state.sessions);
         renderHistory();
+        renderDashboard();
         closeModal();
         toast('All session data deleted', 'info');
       }}
@@ -11913,6 +12046,7 @@ function handleImportDrop(event) {
 function handleImportFile(event) {
   const file = event.target.files[0];
   if (file) processImportFile(file);
+  event.target.value = '';   // so the same file can be picked again
 }
 
 function processImportFile(file) {
@@ -11974,30 +12108,57 @@ async function importJSON(text) {
     }
   });
 
-  if (!toAdd.length && !skipped) {
+  // Settings only make sense on the profile they came from
+  const settings = backup.settings && backup.profile === state.profile ? backup.settings : null;
+
+  if (!toAdd.length && !skipped && !settings) {
     toast('No valid sessions found in backup', 'error');
     return;
   }
 
-  if (!toAdd.length && skipped > 0) {
-    toast(`All ${skipped} sessions already exist — nothing imported`, 'info');
-    return;
+  if (toAdd.length) {
+    // Restoring a deleted session on purpose outranks the earlier delete
+    toAdd.forEach(s => { if (state.deletedSessions[s.id]) s.modifiedAt = Date.now(); });
+    state.sessions.push(...toAdd);
+    state.sessions.sort((a, b) => new Date(a.date) - new Date(b.date));
+    await StorageManager.saveSessions(toAdd);
+    renderHistory();
+    renderDashboard();
   }
-
-  // Insert
-  state.sessions.push(...toAdd);
-  state.sessions.sort((a, b) => new Date(a.date) - new Date(b.date));
-  await StorageManager.saveSessions(toAdd);
-  renderHistory();
-  renderDashboard();
 
   const parts = [`${toAdd.length} session${toAdd.length !== 1 ? 's' : ''} imported`];
   if (skipped > 0) parts.push(`${skipped} already existed — skipped`);
   toast(parts.join(' · '), 'success');
 
-  // Reset file input
-  const fileInput = document.getElementById('import-file-input');
-  if (fileInput) fileInput.value = '';
+  if (settings) {
+    showModal(
+      'Restore settings too?',
+      'This backup also holds your programme, equipment and mesocycle settings. Restoring them replaces the current ones. Weight entries are merged.',
+      [
+        { label: 'Sessions only', cls: 'cancel', action: closeModal },
+        { label: 'Restore settings', cls: 'save', action: () => { closeModal(); restoreSettings(settings); } }
+      ]
+    );
+  }
+}
+
+async function restoreSettings(settings) {
+  if (state.activeSessionId) { toast('Finish or cancel your workout first, then import again', 'error'); return; }
+  const clean = Validator.settings(settings);
+  clean.weightLog       = mergeWeightLogs(state.weightLog, clean.weightLog);
+  clean.deletedSessions = state.deletedSessions;
+  clean.configVersion   = Date.now();   // newest, so Drive takes this copy
+  StorageManager.saveSettings(state.profile, clean);
+  state.programme = buildProgramme(state.profile);
+  await loadLocalState();
+  closeSettings();
+  renderProgramme();
+  renderTracker();
+  renderHistory();
+  renderDashboard();
+  updateMesoDisplay();
+  saveProgrammeToDrive();
+  toast('Settings restored', 'success');
 }
 
 function parseCSV(text) {
@@ -12498,17 +12659,6 @@ if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.register(swUrl, { scope: './' });
       console.log('[SW] Registered:', reg.scope);
 
-      // When a new SW is waiting (user has old tab open), notify them.
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        newWorker?.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            // New version available — the app's update banner handles this via
-            // checkForAppUpdate(). No action needed here.
-            console.log('[SW] New version available');
-          }
-        });
-      });
     } catch(e) {
       console.warn('[SW] Registration failed:', e);
     }
