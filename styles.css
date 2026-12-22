@@ -17,20 +17,12 @@
 :root {
   --palette-cream:        #FFF8EC;
   --palette-sand:         #DCCCAC;
-  --palette-sand-dark:    #C8B48E;
   --palette-forest:       #546B41;
-  --palette-forest-deep:  #3D5030;
   --palette-sage:         #99AD7A;
-  --palette-sage-light:   #B8C99E;
   --palette-dark-base:    #1A1F16;
   --palette-dark-surface: #252B1F;
   --palette-dark-mid:     #2F3829;
   --palette-dark-high:    #3A4533;
-  --palette-ink:          #2C2C2C;
-  --palette-ink-mid:      #5A5A5A;
-  --palette-ink-soft:     #8A8070;
-  --palette-white:        #FFFFFF;
-  --palette-black:        #000000;
 }
 
 /* ─────────────────────────────────────────
@@ -58,8 +50,6 @@ html[data-theme="light"] {
 
   /* ── Accent ── */
   --accent:      var(--palette-forest);
-  --accent-soft: var(--palette-sage);
-  --accent-glow: rgba(84,107,65,0.15);
 
   /* ── Borders — subtle warm tones ── */
   --border:      rgba(84,107,65,0.12);
@@ -77,9 +67,7 @@ html[data-theme="light"] {
 
   /* ── Status / semantic ── */
   --green:       var(--palette-forest);
-  --green-glow:  rgba(84,107,65,0.15);
   --red:         #A03050;
-  --red-glow:    rgba(160,48,80,0.15);
   --amber:       #8F6A1A;
 
   /* ── Session accent colours (light mode — deeper, readable on cream) ── */
@@ -95,9 +83,6 @@ html[data-theme="light"] {
   --session-b:   #8F6A1A;   /* dark amber       — Je session B */
 
   /* ── Glow levels (softer in light mode) ── */
-  --glow-sm:     0 0 8px;
-  --glow-md:     0 0 14px;
-  --glow-lg:     0 0 28px;
 
   /* ── Band colours (physical reference) ── */
   --band-yellow: #C8A800;
@@ -142,8 +127,6 @@ html[data-theme="dark"] {
 
   /* ── Accent ── */
   --accent:      var(--palette-sage);
-  --accent-soft: var(--palette-forest);
-  --accent-glow: rgba(153,173,122,0.15);
 
   /* ── Borders ── */
   --border:      rgba(255,255,255,0.07);
@@ -161,9 +144,7 @@ html[data-theme="dark"] {
 
   /* ── Status / semantic ── */
   --green:       var(--palette-sage);
-  --green-glow:  rgba(153,173,122,0.18);
   --red:         #E8607A;
-  --red-glow:    rgba(232,96,122,0.18);
   --amber:       #F5B830;
 
   /* ── Session accent colours (dark mode — brighter, pop on dark forest) ── */
@@ -179,9 +160,6 @@ html[data-theme="dark"] {
   --session-b:   #F9A875;   /* peach            — Je session B */
 
   /* ── Glow levels ── */
-  --glow-sm:     0 0 12px;
-  --glow-md:     0 0 20px;
-  --glow-lg:     0 0 40px;
 
   /* ── Band colours ── */
   --band-yellow: #F5D020;
@@ -211,7 +189,6 @@ html[data-theme="dark"] {
   --text-base: 15px;   /* body default */
   --text-md:   18px;   /* section titles */
   --text-lg:   22px;   /* card headers */
-  --text-xl:   28px;   /* screen titles */
   --text-2xl:  38px;   /* hero numbers (volume, stats) */
 
   /* ── Line heights ── */
@@ -226,9 +203,6 @@ html[data-theme="dark"] {
   --space-4:  16px;
   --space-5:  20px;
   --space-6:  24px;
-  --space-8:  32px;
-  --space-10: 40px;
-  --space-12: 48px;
 
   /* ── Touch target minimum ── */
   --tap-target: 44px;
@@ -844,11 +818,6 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
   flex-shrink: 0;
 }
 
-.dot-compound  { background: var(--amber); }
-.dot-accessory { background: var(--bg-surface3); border: 1px solid var(--border-h); }
-.dot-prehab    { background: var(--accent); }
-.dot-optional  { background: var(--text-muted); }
-
 .ex-name {
   font-size: 13px;
   font-weight: 600;
@@ -947,20 +916,6 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
 .edit-mode-btn.active { border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 
 .session-head-actions { display: flex; align-items: center; gap: 8px; }
-
-.editable-field {
-  background: var(--bg-surface3);
-  border: 1px solid var(--border-h);
-  border-radius: 4px;
-  color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 3px 6px;
-  width: 100%;
-  min-width: 60px;
-}
-
-.editable-field:focus { outline: none; border-color: var(--accent); }
 
 /* ═══════════════════════════════════════════
    DASHBOARD
@@ -1152,51 +1107,6 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
   letter-spacing: 0.04em;
 }
 
-.dash-volume-bars {
-  display: flex;
-  gap: 6px;
-  align-items: flex-end;
-  height: 80px;
-}
-
-.dash-volume-bar-wrap {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-  justify-content: flex-end;
-}
-
-.dash-volume-bar {
-  width: 100%;
-  border-radius: 4px 4px 0 0;
-  background: color-mix(in srgb, var(--accent) 25%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
-  transition: height 0.4s cubic-bezier(0.4,0,0.2,1);
-  min-height: 2px;
-}
-
-.dash-volume-bar.current {
-  background: color-mix(in srgb, var(--accent) 50%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-.dash-volume-bar.deload-bar {
-  background: color-mix(in srgb, var(--deload) 20%, transparent);
-  border-color: color-mix(in srgb, var(--deload) 30%, transparent);
-}
-
-.dash-volume-bar-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-}
-
-.dash-volume-bar-wrap.current-wrap .dash-volume-bar-label { color: var(--accent); }
-
 .dash-prog-item {
   display: flex;
   align-items: center;
@@ -1330,7 +1240,6 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
 
 @media (min-width: 768px) {
   .dash-section.volume-section { min-height: 240px; }
-  .dash-volume-bars { height: 130px; }
 }
 
 /* ═══════════════════════════════════════════
@@ -1381,7 +1290,6 @@ html[data-theme="dark"] .session-head:hover { background: rgba(255,255,255,0.02)
 @media (max-width: 480px) {
   .input-pill { font-size: 11px; padding: 4px 7px; }
   .pill-section-label { font-size: 11px; }
-  .tracker-ex-card .ex-header { padding: 10px 12px 8px; }
 }
 
 .input-pill:hover {
@@ -1535,7 +1443,6 @@ html[data-theme="dark"] {
 }
 
 .tracker-ex-card.collapsed .tracker-ex-body { max-height: 0; opacity: 0; }
-
 
 
 .set-row {
@@ -1929,38 +1836,7 @@ html[data-theme="light"] .milestone-overlay {
 /* ═══════════════════════════════════════════
    WEEK SCHEDULE STRIP
 ═══════════════════════════════════════════ */
-.week-strip { display: flex; gap: 5px; margin-bottom: 24px; flex-wrap: wrap; }
 
-.week-day {
-  flex: 1;
-  min-width: 80px;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.week-day-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--text-muted);
-}
-
-.week-day-name {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-
-.week-day-dot { width: 5px; height: 5px; border-radius: 50%; margin-top: 2px; }
-.week-day.rest { opacity: 0.3; }
 
 /* ═══════════════════════════════════════════
    MESOCYCLE STRIP
@@ -2144,54 +2020,6 @@ html[data-theme="light"] .milestone-overlay {
   border: 1px solid var(--border);
 }
 
-/* Warmup prompt */
-.warmup-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  margin-bottom: 16px;
-  background: color-mix(in srgb, var(--amber) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
-  border-radius: var(--radius);
-}
-
-.warmup-icon { font-size: 20px; }
-
-.warmup-text {
-  flex: 1;
-  font-size: 13px;
-  color: var(--amber);
-  line-height: 1.5;
-}
-
-.warmup-text strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-bottom: 2px;
-}
-
-.warmup-dismiss {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  border: 1px solid color-mix(in srgb, var(--amber) 35%, transparent);
-  background: color-mix(in srgb, var(--amber) 10%, transparent);
-  color: var(--amber);
-  cursor: pointer;
-  transition: all var(--transition);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-
-.warmup-dismiss:hover { background: color-mix(in srgb, var(--amber) 18%, transparent); }
-
 /* Progression suggestion card */
 .prog-suggestion {
   padding: 12px 16px;
@@ -2271,19 +2099,7 @@ html[data-theme="light"] .milestone-overlay {
 .tracker-ex-target .range { font-size: 11px; opacity: 0.65; }
 
 
-
 .tracker-ex-body { padding: 0 14px 12px; }
-
-.prev-sessions-ref {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-bottom: 10px;
-  line-height: 1.6;
-  letter-spacing: 0.02em;
-}
-
-.prev-sessions-ref span { color: var(--text-dim); }
 
 /* Today's prescription on each tracker card */
 .ex-rx {
@@ -2366,12 +2182,6 @@ html[data-theme="light"] .milestone-overlay {
 .set-input:focus { outline: none; border-color: var(--accent); }
 .set-input::placeholder { color: var(--text-muted); }
 
-.set-sep {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
 .set-rir {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -2410,14 +2220,7 @@ html[data-theme="light"] .milestone-overlay {
 .set-row.hit-target .set-indicator  { background: var(--accent); }
 .set-row.miss-target .set-indicator { background: var(--red); }
 
-.set-glow-label {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  margin-left: auto;
-}
 
-.set-row.hit-target .set-glow-label  { color: var(--accent); opacity: 0.6; }
-.set-row.miss-target .set-glow-label { color: var(--red); opacity: 0.6; }
 
 .add-set-btn {
   font-family: var(--font-mono);
@@ -2702,8 +2505,6 @@ html[data-theme="light"] .milestone-overlay {
   color: var(--red);
   border-color: color-mix(in srgb, var(--red) 45%, transparent);
 }
-
-.prog-chart-full { height: 120px; margin: 12px 0; }
 
 /* Empty state */
 .empty-state {
@@ -3810,8 +3611,6 @@ html[data-theme="dark"] .settings-section-head:hover { background: rgba(255,255,
   margin-bottom: 5px;
   cursor: default;
 }
-
-.prog-ex-drag { color: var(--text-muted); font-size: 12px; cursor: grab; }
 .prog-ex-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .prog-ex-name { flex: 1; font-size: 12px; font-weight: 600; color: var(--text); }
 .prog-ex-type { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); text-transform: uppercase; }
@@ -4009,22 +3808,22 @@ html[data-theme="dark"] .settings-section-head:hover { background: rgba(255,255,
   cursor: pointer;
 }
 
-/* TEMP — dashboard heatmap comparison (muscle × week vs calendar) */
-.heat-compare {
+/* Dashboard heatmaps: muscle × week grid and training calendar */
+.dash-heatmaps {
   display: grid;
   grid-template-columns: 1fr;
   gap: 16px;
   margin-top: 10px;
 }
-.heat-compare > div { min-width: 0; }
-.heat-compare-lbl {
+.dash-heatmaps > div { min-width: 0; }
+.dash-heatmaps-lbl {
   font-family: 'DM Mono', monospace;
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-muted);
 }
-.heat-compare > div > div[role="table"] { margin-top: 6px !important; }
+.dash-heatmaps > div > div[role="table"] { margin-top: 6px !important; }
 .cal-hm { display: grid; gap: 2px; margin-top: 6px; }
 .cal-hm-cell {
   aspect-ratio: 1;
@@ -4246,52 +4045,6 @@ html[data-theme="dark"] .cal-hm-cell.l4 { background: #9FD3F5; }
   to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-
-
-
-.no-track-card .tracker-ex-body { padding: 8px 14px 12px; }
-
-.no-track-note {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-dim);
-  line-height: 1.65;
-  margin-bottom: 6px;
-}
-
-
-
-.ceiling-flag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--amber) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--amber) 22%, transparent);
-  color: var(--amber);
-  margin-top: 4px;
-}
-
-/* Progression type badges */
-.prog-badge {
-  display: inline-block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  margin-right: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.prog-badge.add-set   { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
-.prog-badge.load-up   { background: color-mix(in srgb, var(--pull) 12%, transparent); color: var(--pull); }
-.prog-badge.tempo     { background: color-mix(in srgb, var(--push-b) 12%, transparent); color: var(--push-b); }
-.prog-badge.ceiling   { background: color-mix(in srgb, var(--amber) 12%, transparent); color: var(--amber); }
-
 /* ═══════════════════════════════════════════
    RESPONSIVE
 ═══════════════════════════════════════════ */
@@ -4323,9 +4076,6 @@ html[data-theme="dark"] .cal-hm-cell.l4 { background: #9FD3F5; }
    UTILITIES
 ═══════════════════════════════════════════ */
 .flex    { display: flex; }
-.gap-8   { gap: 8px; }
-.ml-auto { margin-left: auto; }
-.mt-12   { margin-top: 12px; }
 .mt-16   { margin-top: 16px; }
 .hidden  { display: none !important; }
 
@@ -5039,7 +4789,7 @@ span.set-collapse-btn:hover { background: transparent; }
 
 /* A. Readable text: sentences use the body face, mono is kept for figures */
 .prog-suggestion, #prog-suggestion-text, #prog-suggestion-text *, .edit-plan-hint,
-.builder-hint, .goal-note, .session-focus, .recent-note, .session-note {
+.builder-hint, .goal-note, .session-focus, .session-note {
   font-family: var(--font-body) !important;
 }
 #prog-suggestion-text, #prog-suggestion-text * { font-size: 13px !important; line-height: 1.5; }
@@ -5052,7 +4802,7 @@ span.set-collapse-btn:hover { background: transparent; }
   text-transform: none !important;
   letter-spacing: normal !important;
 }
-.dash-prog-type::first-letter, .heat-compare div::first-letter,
+.dash-prog-type::first-letter, .dash-heatmaps div::first-letter,
 #prog-suggestion-text span { display: inline-block; }
 #prog-suggestion-text span::first-letter { text-transform: uppercase !important; }
 [style][style*="text-transform:capitalize"] { text-transform: capitalize !important; }

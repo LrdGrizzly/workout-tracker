@@ -1753,7 +1753,6 @@ const INITIAL_STATE = {
   programmePatches:     [],     // ids of PROGRAMME_PATCHES already applied to the saved programme
 
   // Transient tracker flags (not persisted)
-  _tempoFlags:          {},
   _nextSessionOverride: null,
   _selectedMesoWeek:    null,   // null = current week, integer = user-selected week
 };
@@ -1959,7 +1958,6 @@ async function loadLocalState() {
 
   // ── 2. Sessions from IndexedDB (runs migration if needed) ───
   try {
-    // Dummy sessions stay loaded so deleteDummyData can find and purge them from IndexedDB
     state.sessions = await StorageManager.init(state.profile);
   } catch(e) {
     console.warn('[loadLocalState] IndexedDB load failed, falling back to empty', e);
@@ -2253,16 +2251,9 @@ function settingsSnapshot() {
   };
 }
 
-// Legacy alias — all non-session callers still work without changes.
-// Session-mutating callers have been updated to call StorageManager directly.
-function saveLocalState() {
-  saveSettings();
-}
-
 /* ═══════════════════════════════════════════
    LOGIC — MESOCYCLE
    Pure functions. No DOM access.
-   Future home: /js/logic/mesocycle.js
 ═══════════════════════════════════════════ */
 function getCurrentMesoWeek() {
   if (state.mesoWeekOverride) return parseInt(state.mesoWeekOverride);
@@ -2408,7 +2399,6 @@ function setTrainingGoal(goal) {
 /* ═══════════════════════════════════════════
    RENDER — PROGRAMME TAB
    DOM-touching render functions.
-   Future home: /js/render/programme.js
 ═══════════════════════════════════════════ */
 function renderProgramme() {
   renderMesoStrip();
@@ -2700,7 +2690,7 @@ function toggleEditMode(e, sessionId) {
         if (range) { ex.repRange = range; o.repRange = range; }
       }
     });
-    saveLocalState();
+    saveSettings();
     saveProgrammeToDrive().catch(e => console.warn('[Drive] Programme push failed:', e));
     btn.classList.remove('active');
     card.classList.remove('editing');
@@ -2740,7 +2730,7 @@ function editRest(e, sessionId) {
       const input = document.getElementById(`rest-input-${sessionId}`);
       if (input) input.value = session.rest;
       if (display) display.textContent = session.power && session.powerCapable ? `${POWER_REST_S}s (3–5 min)` : session.rest + 's';
-      saveLocalState();
+      saveSettings();
       closeModal();
       toast('Rest period updated', 'success');
     }},
@@ -2757,7 +2747,6 @@ function stepRestDraft(delta) {
 /* ═══════════════════════════════════════════
    RENDER — TRACKER TAB
    DOM-touching render functions.
-   Future home: /js/render/tracker.js
 ═══════════════════════════════════════════ */
 function lastTrainedLabel(sessionId) {
   const last = state.sessions.filter(s => s.sessionId === sessionId).map(s => s.date).sort().pop();
@@ -2848,7 +2837,13 @@ function renderRecentNotes(sessionId) {
     '</div>';
 }
 
-function selectTrackerSession(sessionId) {  const session = getSessionById(sessionId);
+function selectTrackerSession(sessionId) {
+  // An unsaved workout is never silently replaced by opening another card
+  if (!_resuming && getSessionById(readDraft()?.sessionId)) {
+    offerDraftResume(sessionId);
+    return;
+  }
+  const session = getSessionById(sessionId);
   if (!session) return;
 
   state.activeSessionId = sessionId;
@@ -2909,6 +2904,28 @@ function selectTrackerSession(sessionId) {  const session = getSessionById(sessi
   // Pull the other device's sessions before training so today's targets
   // are built from the full history (runs from this tap — see syncAtSessionBoundary)
   syncAtSessionBoundary('start').then(res => refreshTrackerAfterSync(sessionId, res));
+
+  // Small delay to allow DOM to settle
+  setTimeout(() => {
+    renderConsecutivePartialWarning(sessionId);
+    // Wire change events on dynamically built set inputs for card-level glow
+    const session = getSessionById(sessionId);
+    if (!session) return;
+    session.exercises.forEach((ex, idx) => {
+      if (ex.type === 'optional') return;
+      const rows = document.querySelector(`#sets-${sessionId}-${idx}`);
+      if (!rows) return;
+      rows.addEventListener('input', () => updateExerciseSetGlow(sessionId, idx));
+      // Glow every restored row from its own values so the whole card is
+      // consistent — not just the rows the user happened to re-touch.
+      rows.querySelectorAll('.set-row').forEach(row => {
+        const repsEl = row.querySelector('.set-reps-val');
+        const loadEl = row.querySelector('.set-load-val');
+        evaluateSetByValues(row, parseInt(repsEl ? repsEl.value : ''), loadEl ? loadEl.value : '', ex.repRange);
+      });
+      updateExerciseSetGlow(sessionId, idx);
+    });
+  }, 50);
 }
 
 /* ═══════════════════════════════════════════
@@ -3255,7 +3272,6 @@ function selectBandPill(btn, band) {
 /* ═══════════════════════════════════════════
    RENDER — PILL INPUT BUILDERS
    DOM-touching input component builders.
-   Future home: /js/components/setRow.js
 ═══════════════════════════════════════════ */
 
 // Get recent distinct load values for an exercise (last 5 sessions)
@@ -3575,32 +3591,6 @@ function deleteSetRow(btn) {
   }
 }
 
-function evaluateSet(inputEl, repRange) {
-  const row = inputEl.closest('.set-row');
-  const inputs = row.querySelectorAll('.set-input');
-  const reps = parseInt(inputs[1].value);
-  const label = row.querySelector('.set-glow-label');
-
-  if (!reps || isNaN(reps)) {
-    row.classList.remove('hit-target', 'miss-target');
-    label.textContent = '';
-    return;
-  }
-
-  if (reps >= repRange[0] && reps <= repRange[1] + 3) {
-    row.classList.add('hit-target');
-    row.classList.remove('miss-target');
-    label.textContent = reps >= repRange[1] ? '↑ top' : '✓';
-  } else if (reps < repRange[0]) {
-    row.classList.add('miss-target');
-    row.classList.remove('hit-target');
-    label.textContent = '↓ below';
-  } else {
-    row.classList.remove('hit-target', 'miss-target');
-    label.textContent = '';
-  }
-}
-
 function addSet(sessionId, exIdx) {
   const session = getSessionById(sessionId);
   const ex = session && getTrackedExDef(session, exIdx);
@@ -3656,7 +3646,6 @@ function showSubstitution(exName) {
 /* ═══════════════════════════════════════════
    UI — SESSION TIMING & LIFECYCLE
    Session start/end/save/cancel handlers.
-   Future home: /js/render/tracker.js
 ═══════════════════════════════════════════ */
 function startSession() {
   // Record timestamp immediately — before overlay
@@ -3860,9 +3849,8 @@ function endSession() {
       });
     });
     const hasData = sets.some(s => s.reps || s.load);
-    // Tempo bridge: flagged by hand, or in force in today's prescription
-    const tempoApplied = !!(state._tempoFlags && state._tempoFlags[ex.name])
-      || (hasData && getExercisePrescription(session.id, ex).tempo);
+    // Tempo bridge in force in today's prescription
+    const tempoApplied = hasData && getExercisePrescription(session.id, ex).tempo;
     // Ladder exercises store the rung index explicitly so future reads don't need string matching
     let ladderRungIndex = undefined;
     if (getJeLadder(ex.name, state.activeSessionId)) {
@@ -3974,9 +3962,8 @@ function requestCancelSession() {
 function cancelSession() {
   releaseWakeLock();
   state._draftEnd = null;
-  // Clear swap state, tempo flags, session override
+  // Clear swap state, session override
   Object.keys(_swapState).forEach(k => delete _swapState[k]);
-  state._tempoFlags = {};
   state._nextSessionOverride = null;
   clearNotesPills();
   state.activeSessionId = null;
@@ -4033,7 +4020,6 @@ function saveDraft() {
     logged,
     notes,
     notePills: [...document.querySelectorAll('.notes-pill.selected')].map(p => p.dataset.value),
-    tempo:     { ...state._tempoFlags },
     exercises: session.exercises.map((ex, idx) => ({
       name: ex.name,
       swapped: !!_swapState[ex.name],
@@ -4109,7 +4095,6 @@ function resumeDraft() {
   switchTab('tracker');
   _resuming = true;
   try { selectTrackerSession(d.sessionId); } finally { _resuming = false; }
-  state._tempoFlags = { ...d.tempo };
 
   session.exercises.forEach((primary, idx) => {
     const saved = d.exercises.find(e => e.name === primary.name);
@@ -4174,7 +4159,6 @@ document.addEventListener('visibilitychange', () => {
 /* ═══════════════════════════════════════════
    RENDER — HISTORY TAB
    DOM-touching render functions.
-   Future home: /js/render/history.js
 ═══════════════════════════════════════════ */
 function renderHistory() {
   const container = document.getElementById('history-list');
@@ -4276,7 +4260,6 @@ function prependHistoryCard(session) {
 /* ═══════════════════════════════════════════
    LOGIC — CHARTS
    Pure data-preparation functions. No DOM access.
-   Future home: /js/logic/charts.js
 ═══════════════════════════════════════════ */
 
 function getExerciseMode(exName, sessions) {
@@ -4329,14 +4312,6 @@ function calcVolume(ex, mode) {
   return { volume: vol, label: 'Volume (kg × reps)', unit: 'kg·reps' };
 }
 
-function calcCeilingPct(ex, repRange) {
-  if (!ex || !ex.sets.length) return null;
-  const completeSets = ex.sets.filter(s => s.reps && parseInt(s.reps) > 0);
-  if (!completeSets.length) return null;
-  const atCeiling = completeSets.filter(s => parseInt(s.reps) >= repRange[1]).length;
-  return Math.round((atCeiling / completeSets.length) * 100);
-}
-
 function getRepRange(exName) {
   for (const sess of state.programme.sessions) {
     const ex = sess.exercises.find(e => e.name === exName);
@@ -4349,7 +4324,6 @@ function getRepRange(exName) {
    LOGIC — STRENGTH METRICS
    e1RM estimates, rep PRs, weekly hard sets
    per muscle group.
-   Future home: /js/logic/strength.js
 ═══════════════════════════════════════════ */
 
 // RIR-adjusted Epley estimate. Only valid for numeric (KB) loads
@@ -4457,7 +4431,6 @@ function getE1RMComparison(days = 28) {
    and tags, so a new exercise works without any configuration.
    The progression rule engine, the dashboard volume panel and the
    programme builder all read these.
-   Future home: /js/logic/exercise-attrs.js
 ═══════════════════════════════════════════ */
 const MUSCLES = [
   { id: 'chest',       label: 'Chest' },
@@ -4843,13 +4816,6 @@ function getExerciseAttrs(ex) {
   };
 }
 
-// Primary muscles for a logged exercise name (null when nothing is known)
-function getMuscleGroups(exName) {
-  const cfg = findExerciseConfig(exName);
-  const a = getExerciseAttrs(cfg || { name: exName, tags: [] });
-  return a.primary.length ? a.primary : null;
-}
-
 // Per-muscle weight of one hard set: 1 for a primary, 0.5 for a secondary
 function getMuscleSetWeights(exName) {
   const cfg = findExerciseConfig(exName);
@@ -4890,7 +4856,7 @@ function sessionHardSetCount(sess, allConfigs) {
   return n;
 }
 
-// TEMP — GitHub-style calendar, one column per week (Mon→Sun), the last
+// GitHub-style calendar, one column per week (Mon→Sun), the last
 // `weeks` weeks. One hue, the same ramp as the muscle × week grid: the
 // deeper the cell, the more hard sets that day.
 function buildCalendarHeatmapHtml(weeks = 18) {
@@ -5183,7 +5149,6 @@ function trendLineDataset(data, color, label) {
 /* ═══════════════════════════════════════════
    RENDER — HISTORY TAB & CHARTS
    DOM-touching render functions.
-   Future home: /js/render/history.js, /js/render/charts.js
 ═══════════════════════════════════════════ */
 // One plain line: volume against last time, new bests, sets on target
 function historySummaryHtml(s, quality) {
@@ -5869,7 +5834,6 @@ function exportJSON() {
 /* ═══════════════════════════════════════════
    RENDER — GUIDE TAB
    DOM-touching render functions.
-   Future home: /js/render/guide.js
 ═══════════════════════════════════════════ */
 function renderGuide() {
   const container = document.getElementById('guide-sections');
@@ -5901,15 +5865,12 @@ function toggleGuide(id) {
 // No source-code edit needed.
 let DRIVE_CLIENT_ID = localStorage.getItem('wt_drive_client_id') || '';
 const DRIVE_SCOPE   = 'https://www.googleapis.com/auth/drive.appdata';
-const DRIVE_FOLDER  = 'WorkoutApp';
 
 // All Drive runtime state in one place — easier to inspect and reset
 const DriveState = {
   tokenClient:     null,    // Google Identity Services token client
   refreshTimer:    null,    // setTimeout handle for silent token refresh
   syncInterval:    null,    // setInterval handle for background sync
-  authBannerShown: false,   // prevent duplicate re-auth banners
-  folderId:        { alex: null, je: null },  // cached Drive folder IDs
 };
 
 // Load Google Identity Services script on demand
@@ -5982,24 +5943,26 @@ async function handleDriveToken(response) {
     updateDriveStatusDot('error', `Auth failed: ${response.error}`);
     return;
   }
+  storeDriveToken(response);
+  await startDriveSession();
+}
+
+function storeDriveToken(response) {
   state.driveToken       = response.access_token;
   state.driveTokenExpiry = Date.now() + (response.expires_in * 1000);
   localStorage.setItem('wt_drive_token', JSON.stringify({
     token:  state.driveToken,
     expiry: state.driveTokenExpiry
   }));
+  updateDriveStatusDot('connected');
+}
 
+// A usable token is in place: sync everything, then keep it fresh
+async function startDriveSession() {
   updateDriveStatus(true);
-  await ensureDriveFolder();
-  DriveState.authBannerShown = false;
-  hideDriveAuthBanner();
-
-  // Load programme config first (restores mesoStartDate etc.) then sync
-  await loadProgrammeFromDrive();
+  await syncSessionsFromDrive(false);   // settings and programme first, then sessions
   updateMesoDisplay();
   renderProgramme();
-  await syncSessionsFromDrive(false);
-
   scheduleDriveRefresh();
   startDriveSyncInterval();
 }
@@ -6010,7 +5973,7 @@ function disconnectDrive() {
   state.driveTokenExpiry = null;
   localStorage.removeItem('wt_drive_token');
   clearDriveTimers();
-  hideDriveAuthBanner();
+  updateDriveStatusDot('connected');   // clears any error message
   updateDriveStatus(false);
   closeModal();
   toast('Google Drive disconnected', 'info');
@@ -6030,15 +5993,7 @@ function tryRestoreToken() {
         // Token still valid — restore and run full background sync silently
         state.driveToken      = token;
         state.driveTokenExpiry = expiry;
-        updateDriveStatus(true);
-        // Load programme config first (restores mesoStartDate etc.) then sync
-        ensureDriveFolder().then(async () => {
-          await loadProgrammeFromDrive();
-          updateMesoDisplay();
-          renderProgramme();
-          await syncSessionsFromDrive(false);
-          scheduleDriveRefresh();
-          startDriveSyncInterval();
+        startDriveSession().then(() => {
           // Have the token client ready so the next tap can renew the token
           // (without it, an expired token can only be fixed from Settings)
           prepareTokenClient().catch(() => {});
@@ -6074,23 +6029,8 @@ async function initTokenClientSilent() {
           console.log('[Drive] Silent auth failed:', response.error);
           return;
         }
-        state.driveToken       = response.access_token;
-        state.driveTokenExpiry = Date.now() + (response.expires_in * 1000);
-        localStorage.setItem('wt_drive_token', JSON.stringify({
-          token:  state.driveToken,
-          expiry: state.driveTokenExpiry
-        }));
-        DriveState.authBannerShown = false;
-        hideDriveAuthBanner();
-        updateDriveStatus(true);
-        await ensureDriveFolder();
-        // Load programme config first (restores mesoStartDate etc.) then sync
-        await loadProgrammeFromDrive();
-        updateMesoDisplay();
-        renderProgramme();
-        await syncSessionsFromDrive(false);
-        scheduleDriveRefresh();
-        startDriveSyncInterval();
+        storeDriveToken(response);
+        await startDriveSession();
       }
     });
     // prompt:'' = silent, no popup — fails gracefully if session expired
@@ -6189,87 +6129,6 @@ function updateDriveStatusDot(dotState, errorMessage) {
   }
 }
 
-// ── FOLDER PICKER ─────────────────────────
-function loadPickerAPI() {
-  return new Promise((resolve, reject) => {
-    if (window.google?.picker) { resolve(); return; }
-    // gapi.load is needed for the Picker
-    const gapiScript = document.createElement('script');
-    gapiScript.src = 'https://apis.google.com/js/api.js';
-    gapiScript.onload = () => {
-      gapi.load('picker', { callback: resolve, onerror: reject });
-    };
-    gapiScript.onerror = reject;
-    document.head.appendChild(gapiScript);
-  });
-}
-
-async function openFolderPicker() {
-  if (!state.driveToken) {
-    toast('Connect Google Drive first', 'error');
-    return;
-  }
-  try {
-    toast('Loading folder picker…', 'info');
-    await loadPickerAPI();
-
-    const picker = new google.picker.PickerBuilder()
-      .setOAuthToken(state.driveToken)
-      .setTitle('Choose a folder for workout sessions')
-      .addView(
-        new google.picker.DocsView(google.picker.ViewId.FOLDERS)
-          .setSelectFolderEnabled(true)
-          .setMimeTypes('application/vnd.google-apps.folder')
-      )
-      .setCallback(pickerCallback)
-      .build();
-    picker.setVisible(true);
-  } catch(e) {
-    console.error('Picker failed:', e);
-    toast('Could not open folder picker — check Picker API is enabled', 'error');
-  }
-}
-
-function pickerCallback(data) {
-  if (data.action !== google.picker.Action.PICKED) return;
-  const folder = data.docs?.[0];
-  if (!folder) return;
-
-  // Store the chosen folder ID and name
-  const key = `wt_drive_folder_${state.profile}`;
-  localStorage.setItem(key, JSON.stringify({ id: folder.id, name: folder.name }));
-
-  // Reset cached folder IDs so ensureDriveFolder picks up the new root
-  DriveState.folderId[state.profile] = null;
-
-  toast(`Sessions folder set to: ${folder.name}`, 'success');
-  updateFolderPickerDisplay();
-
-  // Re-run ensureDriveFolder so sessions subfolder is created inside chosen folder
-  ensureDriveFolder().then(() => {
-    // Offer to sync immediately
-    showModal(
-      'Folder updated',
-      `Sessions will now be saved to <strong>${folder.name}/sessions/</strong> in your Drive.<br><br>` +
-      `Existing sessions on Drive in the old location are not moved automatically.`,
-      [
-        { label: 'Close', cls: 'cancel', action: closeModal },
-        { label: '⟳ Sync Now', cls: 'save', action: () => { closeModal(); syncSessionsFromDrive(true); } }
-      ]
-    );
-  });
-}
-
-function updateFolderPickerDisplay() {
-  const el = document.getElementById('settings-folder-display');
-  if (!el) return;
-  const key    = `wt_drive_folder_${state.profile}`;
-  const saved  = localStorage.getItem(key);
-  const folder = saved ? JSON.parse(saved) : null;
-  el.textContent = folder ? folder.name : 'Default (WorkoutApp)';
-  el.style.color = folder ? 'var(--text)' : 'var(--text-muted)';
-}
-
 // ── FOLDER MANAGEMENT ──────────────────────
 // Every Drive call goes through here: adds the token, gives up after 30 s,
 // and throws on any HTTP error so a failure can't pass for a success.
@@ -6289,11 +6148,6 @@ async function driveFetch(url, options = {}) {
 
 async function driveRequest(url, options = {}) {
   return (await driveFetch(url, options)).json();
-}
-
-async function ensureDriveFolder() {
-  // appDataFolder needs no folder creation — mark as ready
-  DriveState.folderId[state.profile] = { ready: true };
 }
 
 // ── SAVE SESSION TO DRIVE (appDataFolder) ──
@@ -7065,7 +6919,6 @@ function renderDashboardWeightSection() {
 /* ═══════════════════════════════════════════
    LOGIC — VOLUME
    Pure functions. No DOM access.
-   Future home: /js/logic/volume.js
 ═══════════════════════════════════════════ */
 function calcSessionVolume(session) {
   let total = 0;
@@ -7121,7 +6974,6 @@ function calcWeekVolume(weekNum) {
 /* ═══════════════════════════════════════════
    LOGIC — DASHBOARD
    Pure functions. No DOM access.
-   Future home: /js/logic/dashboard.js
 ═══════════════════════════════════════════ */
 function getGreeting() {
   const h = new Date().getHours();
@@ -7497,27 +7349,6 @@ function getMesoWeeksForDashboard() {
   ];
 }
 
-function _renderDashboardRightCol() {
-  const card = document.getElementById('dashboard-card');
-  if (!card) return;
-  const rightColEl = card.querySelector('.dashboard-col-right');
-  if (!rightColEl) { renderDashboard(); return; }
-
-  const week       = getCurrentMesoWeek();
-  const MESO_WEEKS = getMesoWeeksForDashboard();
-  const weekVolumes = MESO_WEEKS.map(wk => ({ ...wk, vol: calcWeekVolume(wk.w) }));
-  const maxVol   = Math.max(...weekVolumes.map(w => w.vol), 1);
-  const totalVol = weekVolumes.reduce((s, w) => s + w.vol, 0);
-  const pending  = getPendingProgressions();
-  const volFmt   = v => v >= 1000 ? `${(v/1000).toFixed(1)}t` : `${v}kg`;
-
-  if (state.profile === 'alex') {
-    rightColEl.outerHTML = buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, pending);
-  } else {
-    renderDashboard(); // Je right col — full rebuild is fine
-  }
-}
-
 // Rebuild only the next-session section within the dashboard left column
 // Start button for the dashboard's next session; power-capable sessions
 // get the power switch beside it and a pink button while it is on
@@ -7679,12 +7510,12 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
     ).join('') +
     '</div>';
 
-  // ── TEMP: calendar heatmap, shown beside the muscle × week grid for comparison ──
+  // ── Training calendar, beside the muscle × week grid ──
   const calHtml = buildCalendarHeatmapHtml(18);
-  const heatCompareHtml =
-    '<div class="heat-compare">' +
-      '<div><div class="heat-compare-lbl">Hard sets per muscle, by week</div>' + heatHtml + '</div>' +
-      '<div><div class="heat-compare-lbl">Days you trained</div>' + calHtml + '</div>' +
+  const heatmapsHtml =
+    '<div class="dash-heatmaps">' +
+      '<div><div class="dash-heatmaps-lbl">Hard sets per muscle, by week</div>' + heatHtml + '</div>' +
+      '<div><div class="dash-heatmaps-lbl">Days you trained</div>' + calHtml + '</div>' +
     '</div>';
 
   // ── 28-day vs previous 28-day comparison ──
@@ -7844,7 +7675,7 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
       '<div class="dash-volume-total">' + hsNow + '</div>' + volChangeHtml +
     '</div>' +
     '<div class="dash-volume-sub">Hard sets &middot; ' + thisWeek.sessions + ' session' + (thisWeek.sessions !== 1 ? 's' : '') + ' &middot; ' + bwNote + '</div>' +
-    heatCompareHtml +
+    heatmapsHtml +
     comp28Html +
     '<div class="dash-stat-grid" style="margin-top:10px">' +
       '<div class="dash-stat-box"><div class="dash-stat-val" style="font-size:20px">' + streak + '</div><div class="dash-stat-lbl">Day Streak</div></div>' +
@@ -7862,7 +7693,6 @@ function buildVolumeInsightsPanel(week, weekVolumes, maxVol, totalVol, volFmt, p
 /* ═══════════════════════════════════════════
    RENDER — DASHBOARD
    DOM-touching render functions.
-   Future home: /js/render/dashboard.js
 ═══════════════════════════════════════════ */
 function renderDashboard() {
   const card = document.getElementById('dashboard-card');
@@ -8429,15 +8259,7 @@ async function attemptSilentRefresh() {
         if (response.error) {
           reject(new Error(response.error));
         } else {
-          state.driveToken       = response.access_token;
-          state.driveTokenExpiry = Date.now() + (response.expires_in * 1000);
-          localStorage.setItem('wt_drive_token', JSON.stringify({
-            token:  state.driveToken,
-            expiry: state.driveTokenExpiry
-          }));
-          DriveState.authBannerShown = false;
-          hideDriveAuthBanner();
-          updateDriveStatusDot('connected');
+          storeDriveToken(response);
           resolve();
         }
       };
@@ -8474,27 +8296,6 @@ function startDriveSyncInterval() {
   console.log('[Drive] Background sync interval started (every 5 min)');
 }
 
-// ── DRIVE AUTH BANNER ───────────────────────
-// Shown when token expires and silent refresh fails.
-// Persistent, dismissible only by reconnecting.
-
-// showDriveAuthBanner is no longer used for screen-covering banners.
-// Auth failures surface only via the Drive dot in Settings.
-function showDriveAuthBanner(reason) {
-  updateDriveStatusDot('error', 'Session expired — open Settings → Data → Google Drive to reconnect');
-}
-
-function hideDriveAuthBanner() {
-  document.getElementById('drive-auth-banner')?.remove();
-  updateDriveStatusDot('connected');
-}
-
-function dismissDriveAuthBanner() {
-  hideDriveAuthBanner();
-}
-
-// ── VISIBILITY-BASED SYNC ───────────────────
-// Sync silently when user returns to the app (covers phone-to-desktop scenario)
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && state.driveConnected && state.driveToken) {
     const minsLeft = (state.driveTokenExpiry - Date.now()) / 60000;
@@ -8583,7 +8384,6 @@ function refreshTrackerAfterSync(sessionId, res) {
   Object.keys(_swapState).forEach(k => delete _swapState[k]);
   renderProgressionSuggestions(session);
   buildTrackerExercises(session);
-  initDragAndDrop();
   toast('Synced — today\'s targets updated', 'success');
 }
 
@@ -8799,6 +8599,7 @@ function initDragAndDrop() {
     touchDragCard = null;
   });
 }
+initDragAndDrop();
 
 /* ═══════════════════════════════════════════
    SET CEILING GLOW LOGIC
@@ -8927,7 +8728,6 @@ const DEFAULT_LADDERS = {
     { variant: 'BW + 8 kg on hips',         type: 'load', support: false, cue: 'Maintain 1s hold at top.' },
   ],
 };
-const JE_LADDERS = DEFAULT_LADDERS; // legacy alias
 
 // Parse "Variant | cue" lines from the Programme Editor into rungs
 function parseLadderText(text) {
@@ -9125,7 +8925,6 @@ function getLadderSuggestion(exerciseName, sessionId, repRange) {
    Muscle-aware: a `double` exercise will not add a set once its
    primary muscle is already past MRV for the week — it moves load
    instead, or holds.
-   Future home: /js/logic/progression.js
 ═══════════════════════════════════════════ */
 // Sessions an exercise is logged blank before targets kick in
 const CALIBRATION_SESSIONS = 2;
@@ -9950,33 +9749,11 @@ function getExercisePrescription(sessionId, ex) {
   return rx;
 }
 
-// Legacy entry point: the structural change for one exercise, or null
-function getProgressionSuggestion(sessionId, exerciseName) {
-  const ex = findExerciseConfig(exerciseName, sessionId);
-  if (!ex) return null;
-  const c = getExercisePrescription(sessionId, ex).change;
-  if (!c || ['add_reps', 'repeat', 'deload', 'calibrating', 'maintain', 'hold'].includes(c.type)) return null;
-  return { exercise: exerciseName, type: c.type, message: c.message };
-}
 /* ═══════════════════════════════════════════
    RENDER — PROGRESSION SUGGESTIONS
    Routes to the correct algorithm per profile
    and renders the result to the tracker DOM.
-   Future home: /js/render/tracker.js
 ═══════════════════════════════════════════ */
-function markTempoApplied(exerciseName) {
-  // Find the active session's exercise and flag tempoApplied on it
-  // This flag is stored when the session is saved, so we set it on the in-progress data
-  if (!state.activeSessionId) return;
-  // We'll tag this onto the state for saveSession to pick up
-  if (!state._tempoFlags) state._tempoFlags = {};
-  state._tempoFlags[exerciseName] = true;
-  toast(`Tempo flagged for ${exerciseName} — will be saved with this session`, 'success');
-  // Re-render so the button disappears and equipment_ceiling check can fire next time
-  const session = getSessionById(state.activeSessionId);
-  if (session) renderProgressionSuggestions(session);
-}
-
 function renderProgressionSuggestions(session) {
   const card   = document.getElementById('prog-suggestion');
   const textEl = document.getElementById('prog-suggestion-text');
@@ -10033,41 +9810,6 @@ function renderProgressionSuggestions(session) {
     card.classList.add('hidden');
   }
 }
-
-/* ═══════════════════════════════════════════
-   HOOK: WIRE UP SET GLOW + DRAG AFTER RENDER
-═══════════════════════════════════════════ */
-const _origSelectTracker = selectTrackerSession;
-selectTrackerSession = function(sessionId) {
-  // An unsaved workout is never silently replaced by opening another card
-  if (!_resuming && readDraft() && getSessionById(readDraft().sessionId)) {
-    offerDraftResume(sessionId);
-    return;
-  }
-  _origSelectTracker(sessionId);
-  // Small delay to allow DOM to settle
-  setTimeout(() => {
-    initDragAndDrop();
-    renderConsecutivePartialWarning(sessionId);
-    // Wire change events on dynamically built set inputs for card-level glow
-    const session = getSessionById(sessionId);
-    if (!session) return;
-    session.exercises.forEach((ex, idx) => {
-      if (ex.type === 'optional') return;
-      const rows = document.querySelector(`#sets-${sessionId}-${idx}`);
-      if (!rows) return;
-      rows.addEventListener('input', () => updateExerciseSetGlow(sessionId, idx));
-      // Glow every restored row from its own values so the whole card is
-      // consistent — not just the rows the user happened to re-touch.
-      rows.querySelectorAll('.set-row').forEach(row => {
-        const repsEl = row.querySelector('.set-reps-val');
-        const loadEl = row.querySelector('.set-load-val');
-        evaluateSetByValues(row, parseInt(repsEl ? repsEl.value : ''), loadEl ? loadEl.value : '', ex.repRange);
-      });
-      updateExerciseSetGlow(sessionId, idx);
-    });
-  }, 50);
-};
 
 /* ═══════════════════════════════════════════
    MODAL
@@ -10220,7 +9962,6 @@ function switchTab(tab) {
 /* ═══════════════════════════════════════════
    LOGIC — UTILITIES
    Pure helper functions. No DOM access.
-   Future home: /js/logic/utils.js
 ═══════════════════════════════════════════ */
 
 function formatDateIT(isoDate) {
@@ -10250,426 +9991,6 @@ function getDuration(start, end) {
   const hrs  = Math.floor(totalMins / 60);
   const mins = totalMins % 60;
   return mins > 0 ? `${hrs}h ${mins} min` : `${hrs}h`;
-}
-
-/* ═══════════════════════════════════════════
-   DUMMY DATA — 3 MONTHS OF SESSIONS
-   Shows: progression, partials, load ceiling,
-   deload weeks, consecutive partials, set glow
-   DELETE THIS BEFORE GOING LIVE
-═══════════════════════════════════════════ */
-function generateDummyData() {
-  // Clear existing dummy data first
-  state.sessions = state.sessions.filter(s => !s._dummy);
-
-  const today = new Date();
-  const sessions = [];
-
-  // Helper: date string N days ago
-  const daysAgo = (n) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() - n);
-    return d.toISOString().split('T')[0];
-  };
-
-  const fmt = (h, m) => `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
-
-  const makeSets = (load, reps, count, rir) =>
-    Array.from({length: count}, () => ({ load: String(load), reps: String(reps), rir: String(rir) }));
-
-  // ── MESOCYCLE 1 (weeks 1-5, ~84 days ago to ~49 days ago) ──────────────────
-
-  // PUSH A — Week 1 (84 days ago) — conservative start, 3 sets, good form
-  sessions.push({
-    id: 'dummy_1', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(84), startTime: daysAgo(84)+'T09:00:00', endTime: daysAgo(84)+'T09:58:00',
-    duration: '58m 0s', status: 'complete', mesoWeek: 1, notes: 'First session, conservative loads. Felt good.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(16, 6, 3, 4) },
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',10, 3, 4) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW', 8, 3, 4) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',12, 3, 3) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 10, 3, 3) },
-    ]
-  });
-
-  // PULL — Week 1 (82 days ago)
-  sessions.push({
-    id: 'dummy_2', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(82), startTime: daysAgo(82)+'T09:00:00', endTime: daysAgo(82)+'T09:55:00',
-    duration: '55m 0s', status: 'complete', mesoWeek: 1, notes: '',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(16, 8, 3, 4) },
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',12, 3, 4) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 3, 3) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(8, 10, 3, 3) },
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',12, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(8, 10, 3, 3) },
-    ]
-  });
-
-  // LEGS A — Week 1 (80 days ago) — PARTIAL (ran out of time)
-  sessions.push({
-    id: 'dummy_3', _dummy: true, sessionId: 'legs-a', sessionName: 'Legs A',
-    date: daysAgo(80), startTime: daysAgo(80)+'T18:00:00', endTime: daysAgo(80)+'T18:45:00',
-    duration: '45m 0s', status: 'partial', mesoWeek: 1, notes: 'Ran out of time — stopped after ATG split squat.',
-    exercises: [
-      { name: 'Goblet Squat',      type: 'compound',  repRange: [10,12], sets: makeSets(28, 10, 3, 3) },
-      { name: 'Lateral Band Walk', type: 'accessory', repRange: [20,20], sets: makeSets('Red',20, 3, 4) },
-      { name: 'Sissy Squat',       type: 'accessory', repRange: [8,10],  sets: makeSets('BW', 8, 3, 4) },
-      { name: 'ATG Split Squat',   type: 'compound',  repRange: [8,10],  sets: makeSets(16, 8, 3, 3) },
-      { name: 'Quad Nordic Curl',  type: 'accessory', repRange: [8,10],  sets: [] }, // not completed
-    ]
-  });
-
-  // PUSH B — Week 1 (79 days ago)
-  sessions.push({
-    id: 'dummy_4', _dummy: true, sessionId: 'push-b', sessionName: 'Push B',
-    date: daysAgo(79), startTime: daysAgo(79)+'T09:00:00', endTime: daysAgo(79)+'T10:00:00',
-    duration: '60m 0s', status: 'complete', mesoWeek: 1, notes: '',
-    exercises: [
-      { name: 'Single-Arm KB Press',        type: 'compound',  repRange: [8,10],  sets: makeSets(12, 8, 3, 4) },
-      { name: 'Banded Overhead Press',      type: 'compound',  repRange: [10,12], sets: makeSets('Blue',10, 3, 4) },
-      { name: 'Banded Lateral Raise',       type: 'accessory', repRange: [12,15], sets: makeSets('Red',12, 3, 3) },
-      { name: 'Banded Upright Row',         type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 3, 3) },
-      { name: 'Skullcrusher',               type: 'accessory', repRange: [8,10],  sets: makeSets(8, 8, 3, 4) },
-      { name: 'Rotator Cuff External Rotation', type: 'prehab', repRange: [15,15], sets: makeSets('Red',15, 2, 5) },
-    ]
-  });
-
-  // LEGS B — Week 1 (77 days ago)
-  sessions.push({
-    id: 'dummy_5', _dummy: true, sessionId: 'legs-b', sessionName: 'Legs B',
-    date: daysAgo(77), startTime: daysAgo(77)+'T09:00:00', endTime: daysAgo(77)+'T09:52:00',
-    duration: '52m 0s', status: 'complete', mesoWeek: 1, notes: '',
-    exercises: [
-      { name: 'KB Deadlift',          type: 'compound',  repRange: [8,10],  sets: makeSets(16, 8, 3, 4) },
-      { name: 'Single-Leg RDL',       type: 'compound',  repRange: [10,10], sets: makeSets(12, 10, 3, 3) },
-      { name: 'Hip Thrust',           type: 'compound',  repRange: [12,15], sets: makeSets(16, 12, 3, 3) },
-      { name: 'KB Swing',             type: 'compound',  repRange: [12,15], sets: makeSets(16, 12, 3, 3) },
-      { name: 'Banded Hamstring Curl',type: 'accessory', repRange: [12,12], sets: makeSets('Yellow+Red',12, 3, 4) },
-    ]
-  });
-
-  // ── WEEK 2 — 4 sets, loads climbing ───────────────────────────────────────
-
-  // PUSH A — Week 2 (74 days ago) — hitting top of rep range, ready to add set
-  sessions.push({
-    id: 'dummy_6', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(74), startTime: daysAgo(74)+'T09:00:00', endTime: daysAgo(74)+'T10:02:00',
-    duration: '62m 0s', status: 'complete', mesoWeek: 2, notes: 'Floor press felt strong — hit 8 reps all sets.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(16, 8, 4, 2) },
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 4, 2) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW', 9, 4, 3) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',14, 4, 2) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 12, 4, 2) },
-    ]
-  });
-
-  // PULL — Week 2 (72 days ago) — PARTIAL (consecutive with week 1 partial... actually different session so fine)
-  sessions.push({
-    id: 'dummy_7', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(72), startTime: daysAgo(72)+'T09:00:00', endTime: daysAgo(72)+'T09:50:00',
-    duration: '50m 0s', status: 'complete', mesoWeek: 2, notes: '',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(16, 10, 4, 2) },
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 4, 2) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 4, 3) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(8, 12, 4, 2) },
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',15, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(8, 12, 4, 2) },
-    ]
-  });
-
-  // LEGS A — Week 2 (70 days ago) — PARTIAL again (consecutive partials trigger!)
-  sessions.push({
-    id: 'dummy_8', _dummy: true, sessionId: 'legs-a', sessionName: 'Legs A',
-    date: daysAgo(70), startTime: daysAgo(70)+'T18:00:00', endTime: daysAgo(70)+'T18:48:00',
-    duration: '48m 0s', status: 'partial', mesoWeek: 2, notes: 'Time again — nordic curl skipped. Need to manage time better.',
-    exercises: [
-      { name: 'Goblet Squat',      type: 'compound',  repRange: [10,12], sets: makeSets(28, 12, 4, 2) },
-      { name: 'Lateral Band Walk', type: 'accessory', repRange: [20,20], sets: makeSets('Red',20, 4, 3) },
-      { name: 'Sissy Squat',       type: 'accessory', repRange: [8,10],  sets: makeSets('BW', 9, 4, 3) },
-      { name: 'ATG Split Squat',   type: 'compound',  repRange: [8,10],  sets: makeSets(16, 9, 4, 2) },
-      { name: 'Quad Nordic Curl',  type: 'accessory', repRange: [8,10],  sets: [] },
-    ]
-  });
-
-  // ── WEEK 3 — 4-5 sets, approaching ceilings ───────────────────────────────
-
-  // PUSH A — Week 3 (63 days ago) — load increase on floor press (was hitting 8 reps)
-  sessions.push({
-    id: 'dummy_9', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(63), startTime: daysAgo(63)+'T09:00:00', endTime: daysAgo(63)+'T10:05:00',
-    duration: '65m 0s', status: 'complete', mesoWeek: 3, notes: 'Jumped to 20kg floor press. Sets reset to 3. Tough but manageable.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(20, 6, 3, 3) }, // load increased, sets reset
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW',10, 5, 2) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 5, 2) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 10, 5, 2) }, // note: 8+12 kg two KBs
-    ]
-  });
-
-  // PULL — Week 3 (61 days ago) — Zottman at ceiling (8kg, no heavier KB available for curls)
-  sessions.push({
-    id: 'dummy_10', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(61), startTime: daysAgo(61)+'T09:00:00', endTime: daysAgo(61)+'T10:00:00',
-    duration: '60m 0s', status: 'complete', mesoWeek: 3, notes: 'Zottman at 12kg — hit ceiling, will apply 3s eccentric next session.',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(16, 10, 5, 2) },
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 5, 2) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 5, 2) }, // hitting ceiling
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',15, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 5, 2) },
-    ]
-  });
-
-  // LEGS A — Week 3 (59 days ago) — complete this time
-  sessions.push({
-    id: 'dummy_11', _dummy: true, sessionId: 'legs-a', sessionName: 'Legs A',
-    date: daysAgo(59), startTime: daysAgo(59)+'T18:00:00', endTime: daysAgo(59)+'T19:02:00',
-    duration: '62m 0s', status: 'complete', mesoWeek: 3, notes: 'Finally completed the full session. Nordic curl brutal.',
-    exercises: [
-      { name: 'Goblet Squat',      type: 'compound',  repRange: [10,12], sets: makeSets(28, 12, 5, 2) },
-      { name: 'Lateral Band Walk', type: 'accessory', repRange: [20,20], sets: makeSets('Red',20, 5, 3) },
-      { name: 'Sissy Squat',       type: 'accessory', repRange: [8,10],  sets: makeSets('BW',10, 5, 2) },
-      { name: 'ATG Split Squat',   type: 'compound',  repRange: [8,10],  sets: makeSets(16, 10, 5, 2) },
-      { name: 'Quad Nordic Curl',  type: 'accessory', repRange: [8,10],  sets: makeSets('BW', 8, 5, 2) },
-    ]
-  });
-
-  // PUSH B — Week 3 (57 days ago) — reps below range on skullcrusher (miss-target)
-  sessions.push({
-    id: 'dummy_12', _dummy: true, sessionId: 'push-b', sessionName: 'Push B',
-    date: daysAgo(57), startTime: daysAgo(57)+'T09:00:00', endTime: daysAgo(57)+'T10:08:00',
-    duration: '68m 0s', status: 'complete', mesoWeek: 3, notes: 'Skullcrusher set 5 only hit 5 reps — triceps fatigued from pressing.',
-    exercises: [
-      { name: 'Single-Arm KB Press',    type: 'compound',  repRange: [8,10],  sets: makeSets(12, 10, 5, 2) },
-      { name: 'Banded Overhead Press',  type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Banded Lateral Raise',   type: 'accessory', repRange: [12,15], sets: makeSets('Red',14, 5, 2) },
-      { name: 'Banded Upright Row',     type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Skullcrusher',           type: 'accessory', repRange: [8,10],
-        sets: [...makeSets(8, 8, 4, 3), { load: '8', reps: '5', rir: '1' }] }, // last set below range
-      { name: 'Rotator Cuff External Rotation', type: 'prehab', repRange: [15,15], sets: makeSets('Red',15, 2, 5) },
-    ]
-  });
-
-  // ── WEEK 4 — Peak volume, 5 sets ───────────────────────────────────────────
-
-  // PUSH A — Week 4 (49 days ago)
-  sessions.push({
-    id: 'dummy_13', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(49), startTime: daysAgo(49)+'T09:00:00', endTime: daysAgo(49)+'T10:10:00',
-    duration: '70m 0s', status: 'complete', mesoWeek: 4, notes: 'Peak week. Everything heavy. Floor press 20kg × 8 all sets.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(20, 8, 5, 2) }, // hitting ceiling for add-set suggestion
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW',10, 5, 2) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 5, 2) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 12, 5, 2) },
-    ]
-  });
-
-  // PULL — Week 4 (47 days ago) — row hitting ceiling for load increase suggestion
-  sessions.push({
-    id: 'dummy_14', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(47), startTime: daysAgo(47)+'T09:00:00', endTime: daysAgo(47)+'T10:05:00',
-    duration: '65m 0s', status: 'complete', mesoWeek: 4, notes: '16kg row too easy at this point. Need 20kg.',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(16, 10, 5, 3) }, // set ceiling + top of range = load increase suggestion
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 5, 2) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 5, 2) },
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',15, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 5, 2) },
-    ]
-  });
-
-  // LEGS B — Week 4 (45 days ago)
-  sessions.push({
-    id: 'dummy_15', _dummy: true, sessionId: 'legs-b', sessionName: 'Legs B',
-    date: daysAgo(45), startTime: daysAgo(45)+'T09:00:00', endTime: daysAgo(45)+'T10:00:00',
-    duration: '60m 0s', status: 'complete', mesoWeek: 4, notes: '',
-    exercises: [
-      { name: 'KB Deadlift',          type: 'compound',  repRange: [8,10],  sets: makeSets(20, 10, 5, 2) },
-      { name: 'Single-Leg RDL',       type: 'compound',  repRange: [10,10], sets: makeSets(16, 10, 5, 2) },
-      { name: 'Hip Thrust',           type: 'compound',  repRange: [12,15], sets: makeSets(16, 15, 5, 2) },
-      { name: 'KB Swing',             type: 'compound',  repRange: [12,15], sets: makeSets(16, 15, 5, 2) },
-      { name: 'Banded Hamstring Curl',type: 'accessory', repRange: [12,12], sets: makeSets('Yellow+Red',12, 5, 2) },
-    ]
-  });
-
-  // ── WEEK 5 DELOAD ─────────────────────────────────────────────────────────
-
-  sessions.push({
-    id: 'dummy_16', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(42), startTime: daysAgo(42)+'T09:00:00', endTime: daysAgo(42)+'T09:35:00',
-    duration: '35m 0s', status: 'deload', mesoWeek: 5, notes: 'Deload — 2 sets, ~50% load. Felt refreshing.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(10, 8, 2, 6) },
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Yellow',12, 2, 6) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW', 8, 2, 6) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Yellow',15, 2, 6) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(8, 12, 2, 6) },
-    ]
-  });
-
-  // ── MESOCYCLE 2 (weeks 1-4, ~35 days ago to today) ─────────────────────────
-
-  // PUSH A — Meso 2 Week 1 (35 days ago) — load held from meso 1 peak
-  sessions.push({
-    id: 'dummy_17', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(35), startTime: daysAgo(35)+'T09:00:00', endTime: daysAgo(35)+'T10:00:00',
-    duration: '60m 0s', status: 'complete', mesoWeek: 1, notes: 'New mesocycle. Back to 3 sets at 20kg. Feels manageable.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(20, 6, 3, 4) },
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',10, 3, 4) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW', 8, 3, 4) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',12, 3, 3) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 10, 3, 3) },
-    ]
-  });
-
-  // PULL — Meso 2 Week 1 (33 days ago)
-  sessions.push({
-    id: 'dummy_18', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(33), startTime: daysAgo(33)+'T09:00:00', endTime: daysAgo(33)+'T09:58:00',
-    duration: '58m 0s', status: 'complete', mesoWeek: 1, notes: 'Row at 20kg — new load feels right.',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(20, 8, 3, 4) }, // new load after meso 1
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',12, 3, 4) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 3, 3) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(12, 10, 3, 3) },
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',12, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(12, 10, 3, 3) },
-    ]
-  });
-
-  // PUSH A — Meso 2 Week 2 (21 days ago) — hitting top range, set addition suggestion will trigger
-  sessions.push({
-    id: 'dummy_19', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(21), startTime: daysAgo(21)+'T09:00:00', endTime: daysAgo(21)+'T10:02:00',
-    duration: '62m 0s', status: 'complete', mesoWeek: 2, notes: 'Hit 8 reps on all floor press sets. Ready to add set.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(20, 8, 3, 3) }, // top of range × 2 sessions → progression suggestion
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 4, 2) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW',10, 4, 2) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 4, 2) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 12, 4, 2) },
-    ]
-  });
-
-  // PULL — Meso 2 Week 2 (19 days ago) — row hitting top range both sessions → load increase suggestion
-  sessions.push({
-    id: 'dummy_20', _dummy: true, sessionId: 'pull', sessionName: 'Pull',
-    date: daysAgo(19), startTime: daysAgo(19)+'T09:00:00', endTime: daysAgo(19)+'T09:58:00',
-    duration: '58m 0s', status: 'complete', mesoWeek: 2, notes: 'Row 20kg × 10 all sets. Ceiling reached — need 24kg next.',
-    exercises: [
-      { name: 'Bent-Over Row',          type: 'compound',  repRange: [8,10],  sets: makeSets(20, 10, 4, 2) }, // top of range, set ceiling → load increase suggestion
-      { name: 'Face Pull',              type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 4, 2) },
-      { name: 'Banded Overhead Pull → Straight-Arm Pulldown', type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 4, 2) },
-      { name: 'Zottman Curl',           type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 4, 2) },
-      { name: 'Banded Rear Delt Fly',   type: 'prehab',    repRange: [12,15], sets: makeSets('Yellow',15, 3, 5) },
-      { name: 'Supinated KB Curl',      type: 'accessory', repRange: [10,12], sets: makeSets(12, 12, 4, 2) },
-    ]
-  });
-
-  // LEGS A — Meso 2 Week 2 (17 days ago)
-  sessions.push({
-    id: 'dummy_21', _dummy: true, sessionId: 'legs-a', sessionName: 'Legs A',
-    date: daysAgo(17), startTime: daysAgo(17)+'T18:00:00', endTime: daysAgo(17)+'T19:05:00',
-    duration: '65m 0s', status: 'complete', mesoWeek: 2, notes: 'Goblet squat at 28kg hitting 12 reps — ready to go to 32kg.',
-    exercises: [
-      { name: 'Goblet Squat',      type: 'compound',  repRange: [10,12], sets: makeSets(28, 12, 4, 2) },
-      { name: 'Lateral Band Walk', type: 'accessory', repRange: [20,20], sets: makeSets('Red',20, 4, 3) },
-      { name: 'Sissy Squat',       type: 'accessory', repRange: [8,10],  sets: makeSets('BW',10, 4, 2) },
-      { name: 'ATG Split Squat',   type: 'compound',  repRange: [8,10],  sets: makeSets(16, 10, 4, 2) },
-      { name: 'Quad Nordic Curl',  type: 'accessory', repRange: [8,10],  sets: makeSets('BW', 9, 4, 2) },
-    ]
-  });
-
-  // PUSH B — Meso 2 Week 3 (10 days ago)
-  sessions.push({
-    id: 'dummy_22', _dummy: true, sessionId: 'push-b', sessionName: 'Push B',
-    date: daysAgo(10), startTime: daysAgo(10)+'T09:00:00', endTime: daysAgo(10)+'T10:10:00',
-    duration: '70m 0s', status: 'complete', mesoWeek: 3, notes: '',
-    exercises: [
-      { name: 'Single-Arm KB Press',    type: 'compound',  repRange: [8,10],  sets: makeSets(16, 8, 5, 2) }, // jumped to 16kg
-      { name: 'Banded Overhead Press',  type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Banded Lateral Raise',   type: 'accessory', repRange: [12,15], sets: makeSets('Red',15, 5, 2) },
-      { name: 'Banded Upright Row',     type: 'accessory', repRange: [12,12], sets: makeSets('Blue',12, 5, 2) },
-      { name: 'Skullcrusher',           type: 'accessory', repRange: [8,10],  sets: makeSets(8, 10, 5, 2) },
-      { name: 'Rotator Cuff External Rotation', type: 'prehab', repRange: [15,15], sets: makeSets('Red',15, 2, 5) },
-    ]
-  });
-
-  // LEGS B — Meso 2 Week 3 (7 days ago)
-  sessions.push({
-    id: 'dummy_23', _dummy: true, sessionId: 'legs-b', sessionName: 'Legs B',
-    date: daysAgo(7), startTime: daysAgo(7)+'T09:00:00', endTime: daysAgo(7)+'T10:05:00',
-    duration: '65m 0s', status: 'complete', mesoWeek: 3, notes: 'Felt strong. Deadlift at 20kg comfortable.',
-    exercises: [
-      { name: 'KB Deadlift',          type: 'compound',  repRange: [8,10],  sets: makeSets(20, 10, 5, 2) },
-      { name: 'Single-Leg RDL',       type: 'compound',  repRange: [10,10], sets: makeSets(16, 10, 5, 2) },
-      { name: 'Hip Thrust',           type: 'compound',  repRange: [12,15], sets: makeSets(20, 15, 5, 2) },
-      { name: 'KB Swing',             type: 'compound',  repRange: [12,15], sets: makeSets(20, 15, 5, 2) },
-      { name: 'Banded Hamstring Curl',type: 'accessory', repRange: [12,12], sets: makeSets('Yellow+Red',12, 5, 2) },
-    ]
-  });
-
-  // PUSH A — Meso 2 Week 4 (3 days ago) — most recent, progression suggestions will show
-  sessions.push({
-    id: 'dummy_24', _dummy: true, sessionId: 'push-a', sessionName: 'Push A',
-    date: daysAgo(3), startTime: daysAgo(3)+'T09:00:00', endTime: daysAgo(3)+'T10:12:00',
-    duration: '72m 0s', status: 'complete', mesoWeek: 4, notes: 'Peak week. Floor press 20kg × 8 all 5 sets. Load increase due.',
-    exercises: [
-      { name: 'KB Floor Press',         type: 'compound',  repRange: [6,8],   sets: makeSets(20, 8, 5, 1) }, // top of range, set ceiling → load increase
-      { name: 'Banded Incline Press',   type: 'compound',  repRange: [10,12], sets: makeSets('Blue',12, 5, 1) },
-      { name: 'Archer Push-up',         type: 'compound',  repRange: [8,10],  sets: makeSets('BW',10, 5, 1) },
-      { name: 'Banded Chest Fly',       type: 'accessory', repRange: [12,15], sets: makeSets('Blue',15, 5, 1) },
-      { name: 'Overhead Tricep Extension', type: 'accessory', repRange: [10,12], sets: makeSets(20, 12, 5, 1) },
-    ]
-  });
-
-  // Add all to state
-  state.sessions.push(...sessions);
-  // Set meso start date to ~84 days ago for display
-  const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - 21); // puts us in meso 2 week 3/4
-  state.mesoStartDate = startDate.toISOString().split('T')[0];
-  document.getElementById('meso-start-date').value = state.mesoStartDate;
-
-  saveSettings();
-  StorageManager.saveSessions(sessions).catch(e => console.warn('[dummyData] IndexedDB save failed:', e));
-  renderProgramme();
-  renderHistory();
-  updateMesoDisplay();
-  toast(`Loaded ${sessions.length} dummy sessions across 3 months`, 'success');
-}
-
-function deleteDummyData() {
-  const count = state.sessions.filter(s => s._dummy).length;
-  if (count === 0) { toast('No dummy data to delete', 'info'); return; }
-  showModal(
-    'Delete Dummy Data',
-    `This will remove ${count} dummy sessions. Your real sessions will not be affected.`,
-    [
-      { label: 'Cancel', cls: 'cancel', action: closeModal },
-      { label: `Delete ${count} sessions`, cls: 'confirm', action: () => {
-        const toDelete = state.sessions.filter(s => s._dummy);
-        state.sessions = state.sessions.filter(s => !s._dummy);
-        // Remove each dummy session from IndexedDB
-        Promise.all(toDelete.map(s => StorageManager.deleteSession(s.id)))
-          .catch(e => console.warn('[deleteDummyData] IndexedDB delete failed:', e));
-        renderHistory();
-        closeModal();
-        toast('Dummy data deleted', 'success');
-      }}
-    ]
-  );
 }
 
 
@@ -10862,7 +10183,7 @@ function positionInfoTooltip(tooltip, rect) {
   tooltip.style.top  = Math.max(10, top)  + 'px';
 }
 
-function showExerciseInfo(event, exName, descOverride) {
+function showExerciseInfo(event, exName) {
   event.stopPropagation();
   const tooltip = document.getElementById('info-tooltip');
   const nameEl  = document.getElementById('info-tooltip-name');
@@ -10871,7 +10192,7 @@ function showExerciseInfo(event, exName, descOverride) {
   const descEl  = document.getElementById('info-tooltip-desc');
 
   const data = exerciseInfoData(exName);
-  const desc = (descOverride != null ? descOverride : data.desc);
+  const desc = window._altDescs?.[exName] ?? data.desc;   // swapped-in alternatives
 
   nameEl.textContent = exName;
   nameEl.style.color = data.color;
@@ -11113,7 +10434,6 @@ function saveProfileSettings() {
    progression model — the rule engine reads those, so a session
    built here progresses automatically from its first log.
    The whole programme is persisted (sessionsConfig) and synced.
-   Future home: /js/render/builder.js
 ═══════════════════════════════════════════ */
 const SESSION_PALETTE = [
   { id: 'push-a',     color: 'var(--push-a)',       rgb: '0,212,160'   },
@@ -12626,14 +11946,6 @@ function toggleExerciseSwap(exName, cardEl, btnEl) {
     });
   }
 }
-
-// Override showExerciseInfo to also look up alt descs — the base renderer
-// still resolves the image and muscle list from the (alt) exercise name.
-const _origShowInfo = showExerciseInfo;
-showExerciseInfo = function(event, exName) {
-  const altDesc = window._altDescs && window._altDescs[exName];
-  _origShowInfo(event, exName, altDesc != null ? altDesc : undefined);
-};
 
 </script>
 
